@@ -72,7 +72,9 @@ are replayed through the existing dedup gate without a consumed-ticket map.
 directed edge whose bound fields sync on create/update and changing the forward edge to
 notify does not delete an existing reverse edge; live and replay share one complete edge
 reducer. `pack-deps` links `realpathSync(source)` and a nested-symlink transitive-dependency
-fixture guards it. RC9's test baseline is **60 files / 491 tests**; `pnpm verify` including
+fixture guards it. `correlationId` now travels with the delivered `source.concourse`
+ticket and is restored in pre-step so dedup identity matches across live replay.
+RC9's test baseline is **60 files / 492 tests**; `pnpm verify` including
 pack-smoke is green on Node 24. H3.1 recovery is still only a written protocol, not an
 implemented promise, and RC9 does not claim exactly-once or complete crash recovery.
 

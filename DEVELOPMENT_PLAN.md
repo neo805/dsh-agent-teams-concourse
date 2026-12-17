@@ -7,7 +7,7 @@
 | 协作规范 | `COLLABORATION.md` v2.0（角色、版本、验证阶梯、交付清单） |
 | 输入 | 两份调研底稿（`docs/*-report.html`）· 14 份 research 底稿 · P0–P4 开发会话与真机测试记录 · 第 4–7 期第三方全景审计（2026-10-25） |
 | 当前版本 | `0.2.1-rc.9`（0.1.0 = MVP 出口；0.2.0 = 运行时适配 + 真机 6 问题修复；0.2.1-rc.2 = T0–T4 可信性修复；rc.3 = 契约/通信/回放一致性硬化；rc.4 = 侧栏可发现性与自动打开；rc.5 = 通信/路由/UI 身份正确性与工程门禁加固；rc.6 = 硬化出口 + H3.0 协议；rc.7 = wake/全局唤醒预算/自环语义修复；rc.8 = 官方路径 wake 闭环 + 审查后实证修复；rc.9 = 共享准入身份 + 已有边部分更新 + Node 24 打包门禁修复） |
-| 基线环境 | DSH `0.2.1-rc.2` · Node `^22.19 || >=24` · pnpm 11.7 · 测试 **60 文件 / 491 测试** |
+| 基线环境 | DSH `0.2.1-rc.2` · Node `^22.19 || >=24` · pnpm 11.7 · 测试 **60 文件 / 492 测试** |
 | 目标仓库 | [`neo805/dsh-agent-teams-concourse`](https://github.com/neo805/dsh-agent-teams-concourse)（Public + MIT，**2026-11-06 已建仓并完成首推**） |
 
 ---
@@ -31,7 +31,7 @@
 | **H2.6 / H3.0** | **硬化出口：协议先行 + 不变量测试 + 限流/契约收口** | `0.2.1-rc.6` | 🟨 代码/单测/全门禁/Web 实机完成；Desktop 已装 disabled，待出品人验收 | H3 ADR + 模型/对拍测试 + RateLimiter 有界化 + 全验证阶梯 |
 | **H2.7 / RC7** | **通信语义断点修复：wake / 全局唤醒预算 / 运行期自环** | `0.2.1-rc.7` | 🟨 代码/单测/全门禁/Web 实机完成；Desktop 已装 disabled，待出品人验收 | 468 测试 + wake/账域/replay 不变量 + Web/Desktop 阶梯 |
 | **H2.8 / RC8** | **审查后实证修复：官方路径 wake 闭环 + 限流/容量/身份/留痕** | `0.2.1-rc.8` | 🟨 代码/单测/全门禁/Web 实机完成；Desktop 已装 disabled，待出品人验收 | 480 测试 + 官方两轮票据 + 乱序对拍 + 完整阶梯 |
-| **H2.9 / RC9** | **审查后窄修复：共享准入身份 + 已有边部分更新 + 打包门禁** | `0.2.1-rc.9` | 🟨 代码/单测/全门禁与基线 Web 实机完成；Desktop 已装 disabled；DSH 0.2.2 Web 宿主缝边界见验证记录，待出品人验收 | 491 测试 + 完整 ContentBlock 身份 + 完整边归约 + Node 24 pack-smoke |
+| **H2.9 / RC9** | **审查后窄修复：共享准入身份 + 已有边部分更新 + 打包门禁** | `0.2.1-rc.9` | 🟨 代码/单测/全门禁与基线 Web 实机完成；Desktop 已装 disabled；DSH 0.2.2 Web 宿主缝边界见验证记录，待出品人验收 | 492 测试 + 完整 ContentBlock 身份 + 完整边归约 + Node 24 pack-smoke |
 | **P5** | **旁路探针 MVP**（隔离 / 摘要 / 句柄 / 回注档） | `0.3.0-rc.1`？ | ⬜ 待 H2.6 与版本批准 | AC-1 / AC-2 / AC-3；不另建事务路径 |
 | **H3.1** | **事务/恢复实现与故障注入** | `0.3.x-rc.N` | ⬜ 待 P5 | 崩溃窗口对账 + live/replay 等价 + torn-tail 策略 |
 | **P6** | **探针生命周期**（七状态 / 四级丢弃 / 遮蔽 / 晋升） | `0.3.x-rc.N` | ⬜ 待 H3.1 | AC-4 / AC-5 |
@@ -205,7 +205,7 @@ P0──P1──P2──P3──P4──[0.1.0 MVP]──[0.2.0 运行时适配]
 
 | ID | 技术路线 | 验收目标 |
 | --- | --- | --- |
-| **RC9-1** | 先补真实 substrate 前缀下同票据二次 pre-step、不同无文本附件、官方 deferral/FIFO/失败路径红灯；实现共享 canonical admission identity（完整 `ContentBlock[]`；token 仍按原文估算）。 | 第二次 kept=0、deliver/budget 不增加；不同附件均投递；官方 deferral/FIFO/失败路径一致。 |
+| **RC9-1** | 先补真实 substrate 前缀下同票据二次 pre-step（含 `correlationId` 透传一致性）、不同无文本附件、官方 deferral/FIFO/失败路径红灯；实现共享 canonical admission identity（完整 `ContentBlock[]` + `correlationId` 身份；token 仍按原文估算）。 | 第二次 kept=0、deliver/budget 不增加；不同附件均投递；官方 deferral/FIFO/失败路径一致。 |
 | **RC9-2** | 先补 open-existing 配置保留、close→open、request-reply/notify、自动 ack、live/replay 红灯；消除 service/persistence 两份 Edge 字段清单，统一完整边归约。 | limiter 与预算余额不丢；#24/#32 文档同步；自动 ack 有向边同步绑定且不静默删除既有反向边。 |
 | **RC9-3** | 先加嵌套 symlink + 传递依赖 known-bad 红灯夹具，再将 `scripts/pack-deps.mjs` 的链接源改为 `realpathSync(source)`。 | Node 24 pack-smoke 与 `pnpm verify` 全绿，不增加 manifest 依赖。 |
 | **RC9-4** | 删除不可达 `provisionalSelf`；将 `restrict`+`dispose` 双失败写入 H3.1 partial-start/orphan 矩阵；将 `profileTask`/`signals`/`contextWindow`/`effective` 契约失真登记 P7；同步版本、CHANGELOG、双语 README、需求状态与测试基线。 | 无未登记残留；文档不把 ADR 当已实现能力；版本 `0.2.1-rc.9`。 |
@@ -214,9 +214,10 @@ P0──P1──P2──P3──P4──[0.1.0 MVP]──[0.2.0 运行时适配]
 
 **验证记录（2026-12-18）**：
 
-- 红灯：RC9-1 5 failed（真实 substrate 票据二次 pre-step、无文本附件、官方 deferral/FIFO/失败）、RC9-2 3 failed（open-existing 保留、自动 ack/notify、limiter/replay）、RC9-3 1 failed（嵌套符号链接 + 传递依赖夹具）、RC9-4 provisionalSelf 2 failed；对应测试提交在实现前独立落盘，历史按 test/fix 成对保留。
-- `pnpm verify`（Node `v24.24.0` / pnpm `11.7.0`）：**60 文件 / 491 测试全绿**；coverage statements/lines `98.28%`、branches `91.01%`、functions `99.12%`；typecheck/lint/boundaries/assets/pack-smoke 通过。
-- 标准 tarball：17 文件，66,167 bytes，SHA-256 `D25BD9B7F7692F3D004133FB6BA62735ECF86E92D8789F6EA4E0D4A925C31908`。
+- 红灯：RC9-1 5 failed（真实 substrate 票据二次 pre-step、无文本附件、官方 deferral/FIFO/失败）、RC9-2 3 failed（open-existing 保留、自动 ack/notify、limiter/replay）、RC9-3 1 failed（嵌套符号链接 + 传递依赖夹具）、RC9-4 provisionalSelf 2 failed、验收阻断回归 1 failed（`correlationId` 使同票据二次 pre-step 未命中既有 dedup：kept=1、deliver/budget 递增）；对应测试提交在实现前独立落盘，历史按 test/fix 成对保留。
+- `pnpm verify`（Node `v24.24.0` / pnpm `11.7.0`）：**60 文件 / 492 测试全绿**；coverage statements/lines `98.29%`、branches `91.06%`、functions `99.12%`；typecheck/lint/boundaries/assets/pack-smoke 通过。
+- 标准 tarball：17 文件，66,377 bytes，SHA-256 `A03E22B751C32D15D6D2AF0380B6852714BEDEE7A5F5229CA64D31A1C115D622`。
+- 验收阻断修复：`team_send` 将 `correlationId` 随 `source.concourse` 票据写入实际投递消息，pre-step 从同一 source 恢复后重建相同 dedup 身份；不新增 consumed-ticket Map，不改宿主；真实 substrate 前缀回归由 `1 failed` 转为全绿，最终 tarball 已同步到 `conc03`/`desktop`（均 17/17 文件 SHA-256 一致）。
 - `plugin_check`：直接经 `dsh-plugin-check` 工具实现检查 `conc03`（1 安装 / 0 problems / 1 unknown）、`desktop`（23 / 0 / 23）、`web`（21 / 0 / 21）；registry 查询当前全为 unknown（网络/注册表不可用或包未收录），故只能记录“未报打包问题”，不能当作元数据已验证的充分证据。
 - **Web 安装**：使用 scratch profile `conc03`（备份 `package.json.bak-r9-20261218-020238` / `cordis.patch.yml.bak-r9-20261218-020238`），rc.9 安装 17/17 文件 SHA-256 一致；`--dump-config` 退出 0 且 `concourse` 行 `enabled: true`；裸 import 返回 `name=dsh-agent-teams-concourse`、`apply` 为 function、`inject=["subagents","agents","llm","tools"]`。当前用户 `web` profile 的 concourse bundle 在更早的 0.2.2 升级中已被移除，本轮未改动该 profile。
 - **当前全局宿主 DSH 0.2.2-rc.5 的真实红灯**：插件 `engines.dsh` 仍钉 `0.2.1-rc.2`（T-1），安装先被兼容闸门拒绝，仅在 scratch `conc03` 授予 exact-version exemption 后装入；真实 Web 调用 `team_plan` 成功，但 `team_assign` 在宿主 `startActivation` 处报 `APPROVE_FAILED ... Cannot read properties of undefined (reading 'id')`（ledger seq 105–108：approve-intent/vertex-self/rollback/approve-failed）。根因是 DSH 0.2.2 将 `SubagentActivationSpec` 扁平化（顶层 `parent/prompt/agentOptions`），而本轮按裁定不改宿主、不迁移宿主缝；该边界登记为残留 #36 / T-1 P9，不宣称 rc.9 兼容 0.2.2。

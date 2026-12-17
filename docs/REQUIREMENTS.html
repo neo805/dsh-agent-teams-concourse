@@ -173,7 +173,7 @@ footer{margin-top:50px;padding-top:18px;border-top:1px solid var(--line);color:v
     <table>
       <tr><td>需求版本</td><td>v2.1（v2.0 合并调研并纳入路线 A；v2.1 按 2026-10-27 审查证据校准 B2/B3/B7/C9 状态）</td></tr>
       <tr><td>取代</td><td><code>docs/dsh-agent-teams-concourse-report.html</code> §7 与 <code>docs/dsh-side-inquiry-probe-report.html</code> §7 的规范性地位；两份原文继续作为调研底稿引用</td></tr>
-      <tr><td>实现基线</td><td>插件 <code>0.2.1-rc.9</code> · DSH <code>0.2.1-rc.2</code> · Node <code>^22.19 || &gt;=24</code> · 测试 <code>491/491</code>（60 文件）</td></tr>
+      <tr><td>实现基线</td><td>插件 <code>0.2.1-rc.9</code> · DSH <code>0.2.1-rc.2</code> · Node <code>^22.19 || &gt;=24</code> · 测试 <code>492/492</code>（60 文件）</td></tr>
       <tr><td>交付形态</td><td>DSH bundle（<code>cordis.patch.yml</code> 一条插件行）+ 宿主侧服务与 <code>team_*</code> 工具 + 客户端右侧栏</td></tr>
       <tr><td>阅读指引</td><td>只读一段：<a href="#s0">§0 对齐状态</a>。<br>要判需求是否成立：<a href="#s2">§2</a> 与 <a href="#s7">§7</a>。<br>要开工：<a href="#s4">§4</a> + <a href="#s8">§8</a>。</td></tr>
     </table>
@@ -453,7 +453,7 @@ footer{margin-top:50px;padding-top:18px;border-top:1px solid var(--line);color:v
     <tr><td class="c mono">FR-C6</td><td><strong>广播只入共享板，不唤醒任何顶点</strong>：要唤醒必须逐个显式定向</td><td><code>mode:'board'</code> 时 deliver 的 wake 恒为 never</td><td class="c"><span class="b ok">已实现</span></td></tr>
     <tr><td class="c mono">FR-C7</td><td><strong>跳数 TTL</strong>：消息携带 hops / ttl；<code>hops &gt; ttl</code> 只记录不投递并标记 <code>HOP_LIMIT</code></td><td>终止类约束的第一道</td><td class="c"><span class="b warn">部分</span><span class="ev">（hops 仅调用方自报且不传播；H3.1 前非硬保证）</span></td></tr>
     <tr><td class="c mono">FR-C8</td><td><strong>静默判定（quiescence）</strong>：某信道连续 K 轮（默认 2）无新增事实（纯确认/致谢/重述）→ 冻结该信道，后续只入板</td><td>唯一能真正终止「礼貌性互推」的机制</td><td class="c"><span class="b bad">未实现</span><span class="ev">（P7）</span></td></tr>
-    <tr><td class="c mono">FR-C9</td><td><strong>幂等去重</strong>：按 <code>hash(from|to|correlationId|内容摘要)</code> 去重，重复投递丢弃并计数</td><td>重放与回环拦截</td><td class="c"><span class="b warn">部分</span><span class="ev">（live 票据重放与非文本身份已由 rc.9 修复；重启幂等窗口仍属 H3.1）</span></td></tr>
+    <tr><td class="c mono">FR-C9</td><td><strong>幂等去重</strong>：按 <code>hash(from|to|correlationId|内容摘要)</code> 去重，重复投递丢弃并计数</td><td>重放与回环拦截</td><td class="c"><span class="b warn">部分</span><span class="ev">（live 票据重放、非文本身份与 correlationId 透传一致性已由 rc.9 修复；重启幂等窗口仍属 H3.1）</span></td></tr>
     <tr><td class="c mono">FR-C10</td><td><strong>通道预算 + 全局熔断</strong>：边超额只熔断该边；全局超额暂停所有 <code>wake≠never</code> 投递，<strong>仅人工恢复</strong></td><td>熔断后系统仍可被人类读取与干预，而非整体瘫痪</td><td class="c"><span class="b ok">已实现</span></td></tr>
     <tr><td class="c mono">FR-C11</td><td><strong>回声计数与约束命中留痕</strong>：每条边统计 投递 / 唤醒 / 去重 / 命中约束；任何被拒投递都写流水</td><td>否则用户以为消息丢了——比引发风暴更难排查</td><td class="c"><span class="b ok">已实现</span></td></tr>
     <tr><td class="c mono">FR-C12</td><td><strong>多层收口，权威判定在收件侧</strong>：① toolFilter 收口 ② <strong>收件箱准入权威判定</strong> ③ guard 兜底 ④ 全量留痕</td><td>第②层与「发送方是谁、用什么工具」完全解耦，语义上等价于服务层闸门</td><td class="c"><span class="b ok">已实现</span><span class="ev">（①②④；③在路线 A 下无对象）</span></td></tr>
@@ -715,7 +715,7 @@ probe.discarded     {id, by, level}
     <tr><td>tick 通知成本</td><td>15–25 token</td><td>20 token 换「模型知道该不该去取」，是四个数量级的杠杆</td></tr>
     <tr><td>计划期容量校验</td><td>超并发/超预算在计划期报错，<strong>不运行到一半失败</strong></td><td>宿主默认 maxActiveSubagents = 8、maxDepth = 1</td></tr>
     <tr><td>kernel 覆盖率</td><td>行/分支 <strong>≥ 90%</strong></td><td>纯函数内核是整个产品的信任基础</td></tr>
-    <tr><td>测试基线</td><td><strong>491/491</strong>（60 文件）</td><td>任何交付不得让数字下降</td></tr>
+    <tr><td>测试基线</td><td><strong>492/492</strong>（60 文件）</td><td>任何交付不得让数字下降</td></tr>
   </table>
   </div>
 </section>
@@ -817,7 +817,7 @@ probe.discarded     {id, by, level}
 <footer>
   dsh-agent-teams-concourse · 需求文档 v2.1 · 2026-11-06<br>
   合并自：docs/dsh-agent-teams-concourse-report.html（v1.2）· docs/dsh-side-inquiry-probe-report.html（v1.0）<br>
-  实现基线 0.2.1-rc.9 · DSH 0.2.1-rc.2 · 测试 491/491 · 零美术资产
+  实现基线 0.2.1-rc.9 · DSH 0.2.1-rc.2 · 测试 492/492 · 零美术资产
 </footer>
 
 </main>

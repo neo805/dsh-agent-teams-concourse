@@ -55,7 +55,8 @@ identity，覆盖完整 `ContentBlock[]`（token 估算仍按文本原文）；�
 （含 `rate`/`budget`）与 limiter 窗口保留，只有 close→open 才用新边默认值；自动 ack 是有向边，
 创建/更新时同步绑定字段，正向改 notify 不静默删除既有反向边；live 与 replay 共用同一完整
 边归约。`pack-deps` 链接源改为 `realpathSync(source)`，并补嵌套符号链接 + 传递依赖夹具。
-rc.9 测试基线为 **60 文件 / 491 测试**；Node 24 下包含 pack-smoke 的 `pnpm verify` 全绿。
+`correlationId` 现随实际投递的 `source.concourse` 票据透传并在 pre-step 恢复，保证 live
+重放前后 dedup 身份一致。rc.9 测试基线为 **60 文件 / 492 测试**；Node 24 下包含 pack-smoke 的 `pnpm verify` 全绿。
 H3.1 恢复仍只是成文协议，不是已实现承诺；本轮不宣称 exactly-once 或完整崩溃恢复。
 
 ## 前置条件

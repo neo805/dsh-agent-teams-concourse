@@ -28,7 +28,7 @@
 
 ### Fixed
 
-- 同一已消费 `team_send` 票据在 live pre-step 重放时可再次 deliver 并二次扣预算（#30）。
+- 同一已消费 `team_send` 票据在 live pre-step 重放时可再次 deliver 并二次扣预算（#30）；`correlationId` 现随 `source.concourse` 票据透传并在 pre-step 恢复，避免带 correlationId 的消息 dedup 身份前后不一致而绕过既有去重。
 - 无 text 块的图片/文件消息被折叠为同一空正文而误判 `DUPLICATE`（#31）。
 - `team_link(open)` 重开已有边时丢失既有 `rate`/`budget` 与限流/预算余额（#32）。
 - Node 24 下 `pack-smoke` 对嵌套符号链接依赖的解析失败（#35）。
