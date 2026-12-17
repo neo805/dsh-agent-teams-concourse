@@ -1,9 +1,26 @@
 /**
  * host/contracts — host 层对 service 层暴露的共享契约（P3，决议 D-P3 的一部分）。
  *
- * 本文件只含类型与常量，零实现、零宿主依赖（保持 host→kernel 单向）。
+ * 本文件只含类型、常量与零宿主依赖的纯值构造（保持 host→kernel 单向）。
  * 实现在 substrate.ts / catalog.ts / provider.ts；service 层只准依赖本文件的类型。
  */
+
+/** 投递 relay 消息的文本块形态（与宿主 ContentBlock 的 text 变体结构兼容）。 */
+export interface RelayTextBlock {
+  readonly type: 'text';
+  readonly text: string;
+}
+
+/**
+ * 构造投递给目标 inbox 的统一 relay 内容块：substrate 与发送侧共享它，
+ * 才能让 pre-admission 与 pre-step 按实际投递内容共享 canonical identity。
+ */
+export function relayContentBlocks(senderId: string, content: string): readonly RelayTextBlock[] {
+  return [
+    { type: 'text', text: `Agent ${senderId} sent a message: ` },
+    { type: 'text', text: content },
+  ];
+}
 
 /** 单个顶点的拉起规格（路线 A：经 ctx.subagents.startActivation）。 */
 export interface VertexStart {

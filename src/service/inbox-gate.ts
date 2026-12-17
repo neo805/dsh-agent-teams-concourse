@@ -7,7 +7,7 @@
  */
 import { admit } from '../kernel/comms/gate.js';
 import { checkHop } from '../kernel/comms/hop.js';
-import { DedupStore, dedupKey } from '../kernel/comms/dedup.js';
+import { DedupStore, canonicalContentKey, dedupKey } from '../kernel/comms/dedup.js';
 import { RateLimiter } from '../kernel/comms/rate.js';
 import { BudgetBook, budgetBookFromConcourse } from '../kernel/comms/budget.js';
 import type { Concourse, EdgeMode, Wake } from '../kernel/topology/schema.js';
@@ -49,7 +49,13 @@ export function createRuntime(concourse: Concourse, deps: { now?: () => number }
 export interface InboundMessage {
   readonly from: string;
   readonly to: string;
+  /** 文本提取：用于 token 估算与台账；不是无文本附件的身份。 */
   readonly content: string;
+  /**
+   * 实际投递内容块。提供时 canonical identity 覆盖完整 ContentBlock[]；
+   * 缺省回退到 content 字符串（兼容单步判定与旧调用）。
+   */
+  readonly blocks?: readonly unknown[];
   readonly correlationId?: string;
   /** 当前跳数（第 1 跳 = 1，缺省按 1）。 */
   readonly hops?: number;
@@ -137,7 +143,7 @@ export function evaluateInbound(rt: ConcourseRuntime, msg: InboundMessage): Admi
     from: msg.from,
     to: msg.to,
     ...(msg.correlationId !== undefined ? { correlationId: msg.correlationId } : {}),
-    content: msg.content,
+    content: msg.blocks !== undefined ? canonicalContentKey(msg.blocks) : msg.content,
   });
   if (rt.dedup.has(key)) return rejectPlan({ reason: 'DUPLICATE', at, consumeGlobal });
 

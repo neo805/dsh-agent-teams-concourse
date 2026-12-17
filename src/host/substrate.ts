@@ -30,6 +30,7 @@
 import { createUserMessage, type MessageSource } from '@deepseek-ai/dsh-llm';
 import {
   CONCOURSE_PROVIDER_NAME,
+  relayContentBlocks,
   type DeliveryRequest,
   type Substrate,
   type SubstrateErrorCode,
@@ -267,10 +268,7 @@ export function createSubstrate(deps: SubstrateDeps): Substrate {
       concourse: { id: request.concourseId, admissionId: request.admissionId },
     } as unknown as MessageSource;
     const message = createUserMessage({
-      content: [
-        { type: 'text', text: `Agent ${request.senderId} sent a message: ` },
-        { type: 'text', text: request.content },
-      ],
+      content: relayContentBlocks(request.senderId, request.content),
       source,
     });
     try {

@@ -39,6 +39,31 @@ export function dedupKey(parts: {
   return encodeTuple([parts.from, parts.to, corr, parts.content]);
 }
 
+/** 递归稳定序列化：对象键排序、数组保序、剔除 undefined 字段。 */
+function stableSerialize(value: unknown): string {
+  if (value === undefined) return 'undefined';
+  if (value === null || typeof value !== 'object') return JSON.stringify(value) as string;
+  if (Array.isArray(value)) {
+    return `[${value
+      .map((item) => (item === undefined ? 'null' : stableSerialize(item)))
+      .join(',')}]`;
+  }
+  const record = value as Record<string, unknown>;
+  const entries = Object.keys(record)
+    .filter((key) => record[key] !== undefined)
+    .sort()
+    .map((key) => `${JSON.stringify(key)}:${stableSerialize(record[key])}`);
+  return `{${entries.join(',')}}`;
+}
+
+/**
+ * 完整 ContentBlock[] 的 canonical 内容身份：覆盖文本、图片/文件附件与扩展块，
+ * 不把无文本消息折叠成同一个空正文。仅用于身份判定；token 估算仍按文本原文。
+ */
+export function canonicalContentKey(blocks: readonly unknown[]): string {
+  return `blocks:${stableSerialize(blocks)}`;
+}
+
 /** 内存去重计数器：record 幂等登记，重复返回 duplicate=true 并累计。 */
 export class DedupStore {
   private readonly counts = new Map<string, number>();

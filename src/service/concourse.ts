@@ -18,7 +18,7 @@ import { analyzeConcourse } from '../kernel/topology/analyze.js';
 import { zodErrorSummary, zodErrorToIssues, type SchemaIssue } from '../kernel/topology/issues.js';
 import { estimateConcourseBudget } from '../kernel/budget/tokens.js';
 import { BudgetBook } from '../kernel/comms/budget.js';
-import type { Catalog, Substrate, VertexHandle, VertexStart } from '../host/contracts.js';
+import { relayContentBlocks, type Catalog, type Substrate, type VertexHandle, type VertexStart } from '../host/contracts.js';
 import type { EdgeMode, Wake } from '../kernel/topology/schema.js';
 import type { Ledger } from './ledger.js';
 import {
@@ -424,6 +424,8 @@ export class ConcourseService {
       from: input.from,
       to: input.to,
       content: input.content,
+      // 与 substrate 实际写入 inbox 的 relay 内容块保持同一 canonical identity。
+      blocks: relayContentBlocks(senderId, input.content),
       ...(input.correlationId !== undefined ? { correlationId: input.correlationId } : {}),
       ...(input.hops !== undefined ? { hops: input.hops } : {}),
     };
@@ -534,7 +536,8 @@ export class ConcourseService {
         continue;
       }
       const content = message.content.map((b) => b.text ?? '').join('');
-      const msg: InboundMessage = { from, to, content };
+      // 身份覆盖完整 ContentBlock[]；content 仅用于 token 估算与展示。
+      const msg: InboundMessage = { from, to, content, blocks: message.content };
       const plan = evaluateInbound(entry.runtime, msg);
       if (plan.verdict === 'reject') {
         commitInbound(entry.runtime, msg, plan, this.ledger);
