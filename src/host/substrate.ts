@@ -265,7 +265,11 @@ export function createSubstrate(deps: SubstrateDeps): Substrate {
       kind: 'agent-message',
       form: 'relay',
       senderSessionId: request.senderId,
-      concourse: { id: request.concourseId, admissionId: request.admissionId },
+      concourse: {
+        id: request.concourseId,
+        admissionId: request.admissionId,
+        ...(request.correlationId !== undefined ? { correlationId: request.correlationId } : {}),
+      },
     } as unknown as MessageSource;
     const message = createUserMessage({
       content: relayContentBlocks(request.senderId, request.content),

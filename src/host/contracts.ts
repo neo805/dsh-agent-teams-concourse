@@ -68,6 +68,8 @@ export interface DeliveryRequest {
   /** 真实发送方的 durable session id（来自 exec.agent）。 */
   readonly senderId: string;
   readonly content: string;
+  /** 发送侧声明的关联 id；随 source 票据透传，pre-step 据此重建同一 dedup 身份。 */
+  readonly correlationId?: string;
   /** false = 只入收件箱，不唤醒目标 Agent。 */
   readonly wakeup: boolean;
   readonly signal?: AbortSignal;

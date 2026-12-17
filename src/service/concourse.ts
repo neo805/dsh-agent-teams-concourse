@@ -439,6 +439,7 @@ export class ConcourseService {
         target: handle,
         senderId,
         content: input.content,
+        ...(input.correlationId !== undefined ? { correlationId: input.correlationId } : {}),
         // wake 是边的投递语义，不是台账标签：never（含 board 归一）只入 inbox，
         // 不触发目标新一轮推理；degrade 同样永不唤醒。
         wakeup: plan.verdict === 'deliver' && (plan.wake ?? 'never') !== 'never',
@@ -515,17 +516,28 @@ export class ConcourseService {
       const from = this.vertexOfAgent(entry, senderId)!;
       const to = this.vertexOfAgent(entry, targetAgentId)!;
       const concourseMeta = (source as { concourse?: unknown }).concourse;
-      const admissionId =
+      const concourseFields =
         typeof concourseMeta === 'object' && concourseMeta !== null
-          ? (concourseMeta as { admissionId?: unknown }).admissionId
+          ? (concourseMeta as { admissionId?: unknown; correlationId?: unknown })
           : undefined;
+      const admissionId = concourseFields?.admissionId;
       if (typeof admissionId === 'string' && entry.runtime.admissions.delete(admissionId)) {
         kept.push(message);
         continue;
       }
       const content = message.content.map((b) => b.text ?? '').join('');
-      // 身份覆盖完整 ContentBlock[]；content 仅用于 token 估算与展示。
-      const msg: InboundMessage = { from, to, content, blocks: message.content };
+      const correlationId =
+        typeof concourseFields?.correlationId === 'string'
+          ? concourseFields.correlationId
+          : undefined;
+      // 身份覆盖完整 ContentBlock[] 与发送侧同一 correlationId；content 仅用于 token 估算与展示。
+      const msg: InboundMessage = {
+        from,
+        to,
+        content,
+        blocks: message.content,
+        ...(correlationId !== undefined ? { correlationId } : {}),
+      };
       const plan = evaluateInbound(entry.runtime, msg);
       if (plan.verdict === 'reject') {
         commitInbound(entry.runtime, msg, plan, this.ledger);
