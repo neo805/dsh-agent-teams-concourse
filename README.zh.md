@@ -2,7 +2,7 @@
 
 [English](README.md) | 中文
 
-**版本：** `0.2.1-rc.8`（DSH 基线 `0.2.1-rc.2`；官方路径 wake 闭环、限流乱序修复、容量/身份/留痕确定性收口；待出品人验收）· [变更日志](CHANGELOG.md) · [需求文档](docs/REQUIREMENTS.html) · [开发计划](DEVELOPMENT_PLAN.md) · [协作规范](COLLABORATION.md)
+**版本：** `0.2.1-rc.9`（DSH 基线 `0.2.1-rc.2`；共享规范准入身份、已有边部分更新与自动应答、Node 24 pack-smoke realpath 门禁；待出品人验收）· [变更日志](CHANGELOG.md) · [需求文档](docs/REQUIREMENTS.html) · [开发计划](DEVELOPMENT_PLAN.md) · [协作规范](COLLABORATION.md)
 
 DSH 的**组织层**插件：把「谁和谁能通信、每个执行单元用什么模型与思考强度、产出如何回到主线」
 变成可编辑的一等数据。拓扑不是搭出来的，是**剪**出来的——底座在物理上已是完全图，本插件在其上
@@ -18,8 +18,8 @@ DSH 的**组织层**插件：把「谁和谁能通信、每个执行单元用什
 |---|---|
 | 拓扑即数据：`team_topology` 声明顶点 + 开放边集；tier 判定（T0/T1a/T1b/T1.5/T2a）；计划期容量与预算校验 | ✅ |
 | 逐顶点定档：`provider` / `model` / `reasoningEffort` / `budget` / `toolFilter` / `maxDepth`，越界 fail-loud | ✅ |
-| 自动定档建议（启发式，输出 `rationale[]` / `signals[]` / `confidence`） | ⚠️ 部分：仅对显式声明 profile 的任务生效；`signals[]` 与宿主上下文窗口尚未穿透真实工具路径 |
-| 通信硬约束：开放边集 deny-by-default、`wake` 默认 never、跳数 TTL、幂等去重、速率降级、边/全局预算熔断 | ⚠️ 部分：主路径可用，但 live 票据重放与非文本消息身份待 rc.9；H3.1 前跳数 TTL 不是硬保证 |
+| 自动定档建议（启发式，输出 `rationale[]` / `signals[]` / `confidence`） | ⚠️ 部分：仅对显式声明 profile 的任务生效；`profileTask` / `signals[]` / 宿主 `contextWindow` / 真实 `effective` 路由回显登记为 P7 ⑤ |
+| 通信硬约束：开放边集 deny-by-default、`wake` 默认 never、跳数 TTL、幂等去重、速率降级、边/全局预算熔断 | ⚠️ 部分：live 票据重放与完整 `ContentBlock[]` 身份已在 rc.9 修复；H3.1 前跳数 TTL/correlation 与重启幂等仍不是硬保证 |
 | **模型准入侧权威拦截** + 真实路径矩阵（工具 / `agent-message` / 伪造 sender，闭边消息不进入模型） | ✅ |
 | 计划审批闸门（`team_plan` 只提交不拉起），运行期零组队审批 | ✅ |
 | JSONL 台账（决策 / 通信 / 预算 / 回声计数）+ 重启回放恢复（seq 与运行期改边可回放；离线目标 fail-loud） | ✅ |
@@ -48,7 +48,15 @@ rc.7 全门禁通过（60 文件 / 468 测试）；Web profile 已验证正常�
 限流器修复乱序时间戳虚假 degrade；容量校验不再把 self 领队计入子代理上限；缺失发送者
 会留拒绝痕；`createdAt` 与领队身份绑定改为确定性/无失败副作用。rc.8 测试基线为
 **60 文件 / 480 测试**。重排成功后写盘失败仍属 #15，重启票据恢复仍属 #16，本轮不宣称
-exactly-once 或完整崩溃恢复。
+exactly-once 或完整崩溃恢复。`0.2.1-rc.9` 是窄修复：`team_send`（pre-admission）与官方/裸
+`sendMessage`（post-acceptance、pre-model admission）按实际投递内容共享 canonical admission
+identity，覆盖完整 `ContentBlock[]`（token 估算仍按文本原文）；已消费票据重放由既有 dedup
+拒绝、不新增 consumed-ticket Map。`team_link(open)` 对已有边按部分更新，未提供的字段
+（含 `rate`/`budget`）与 limiter 窗口保留，只有 close→open 才用新边默认值；自动 ack 是有向边，
+创建/更新时同步绑定字段，正向改 notify 不静默删除既有反向边；live 与 replay 共用同一完整
+边归约。`pack-deps` 链接源改为 `realpathSync(source)`，并补嵌套符号链接 + 传递依赖夹具。
+rc.9 测试基线为 **60 文件 / 491 测试**；Node 24 下包含 pack-smoke 的 `pnpm verify` 全绿。
+H3.1 恢复仍只是成文协议，不是已实现承诺；本轮不宣称 exactly-once 或完整崩溃恢复。
 
 ## 前置条件
 
@@ -133,13 +141,13 @@ experimental 底座的漂移绑架。
 - 未发布到 npm：从 tarball 安装。
 - 工具名与官方 `team_task_*` 同族相邻（无重名），靠每个工具的 description 约定边界：
   **concourse 管拓扑与路由，官方管成员与任务**。
-- **rc.9 待修的正确性问题**（2026-10-27 审查发现）：同一 `team_send` 票据在 live 重放时可能二次投递并二次扣账；
-  无 text 块的图片/文件消息会被折叠成同一去重身份；重开已有边会丢失其 `rate`/`budget`。在 rc.9 落地前，
-  不要依赖 live 幂等或“重开边保留配置”。
+- live 票据重放与非文本附件身份已在 rc.9 修复，但重启幂等、torn-tail 恢复与
+  partial-start/orphan 对账（含 `restrict` + `dispose` 双失败窗口 #33）仍属 H3.1 工作。
 - 派发记录中的 `effective` 目前是 spec 声明值或 `inherit` 标记，**不是从宿主读回的真实路由**；
-  FR-B2/B3/B7 因此仍为部分实现，待 P7 接通画像/`signals[]`/路由回显链。
-- **当前 Node 24 下打包门禁未通过**：`pack-smoke` 在嵌套符号链接依赖上解析失败，待 realpath 修复；
-  typecheck、lint、boundaries、assets 与 480 条测试仍通过。
+  FR-B2/B3/B7 因此仍为部分实现，已登记为 P7 ⑤（画像/`signals[]`/`contextWindow`/路由回显链）。
+- `edge.budget` 仍无运行期修改入口：rc.9 的 open-existing 会保留既有预算，同 key 改预算仍是
+  潜在债务 #24 / T-14。
+- `hops` / `correlationId` 仍由调用方自报且未端到端绑定；H3.1 前 FR-C2/FR-C7 不构成硬保证。
 - 不要与 `dsh-team-autopilot` 同时使用两套团队心智模型：它读官方 `ctx.agentTeams` 名册，
   而 concourse 使用自建顶点注册表，两者状态不可互换。
 

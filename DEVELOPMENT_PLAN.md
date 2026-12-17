@@ -2,12 +2,12 @@
 
 |  |  |
 | --- | --- |
-| 计划版本 | **v2.8**（2026-11-06）· 取代 v2.7（2026-10-27） |
+| 计划版本 | **v2.9**（2026-12-18）· 取代 v2.8（2026-11-06） |
 | 需求依据 | `docs/REQUIREMENTS.html` v2.1（唯一需求依据） |
 | 协作规范 | `COLLABORATION.md` v2.0（角色、版本、验证阶梯、交付清单） |
 | 输入 | 两份调研底稿（`docs/*-report.html`）· 14 份 research 底稿 · P0–P4 开发会话与真机测试记录 · 第 4–7 期第三方全景审计（2026-10-25） |
-| 当前版本 | `0.2.1-rc.8`（0.1.0 = MVP 出口；0.2.0 = 运行时适配 + 真机 6 问题修复；0.2.1-rc.2 = T0–T4 可信性修复；rc.3 = 契约/通信/回放一致性硬化；rc.4 = 侧栏可发现性与自动打开；rc.5 = 通信/路由/UI 身份正确性与工程门禁加固；rc.6 = 硬化出口 + H3.0 协议；rc.7 = wake/全局唤醒预算/自环语义修复；rc.8 = 官方路径 wake 闭环 + 审查后实证修复） |
-| 基线环境 | DSH `0.2.1-rc.2` · Node `^22.19 || >=24` · pnpm 11.7 · 测试 **60 文件 / 480 测试** |
+| 当前版本 | `0.2.1-rc.9`（0.1.0 = MVP 出口；0.2.0 = 运行时适配 + 真机 6 问题修复；0.2.1-rc.2 = T0–T4 可信性修复；rc.3 = 契约/通信/回放一致性硬化；rc.4 = 侧栏可发现性与自动打开；rc.5 = 通信/路由/UI 身份正确性与工程门禁加固；rc.6 = 硬化出口 + H3.0 协议；rc.7 = wake/全局唤醒预算/自环语义修复；rc.8 = 官方路径 wake 闭环 + 审查后实证修复；rc.9 = 共享准入身份 + 已有边部分更新 + Node 24 打包门禁修复） |
+| 基线环境 | DSH `0.2.1-rc.2` · Node `^22.19 || >=24` · pnpm 11.7 · 测试 **60 文件 / 491 测试** |
 | 目标仓库 | [`neo805/dsh-agent-teams-concourse`](https://github.com/neo805/dsh-agent-teams-concourse)（Public + MIT，**2026-11-06 已建仓并完成首推**） |
 
 ---
@@ -31,6 +31,7 @@
 | **H2.6 / H3.0** | **硬化出口：协议先行 + 不变量测试 + 限流/契约收口** | `0.2.1-rc.6` | 🟨 代码/单测/全门禁/Web 实机完成；Desktop 已装 disabled，待出品人验收 | H3 ADR + 模型/对拍测试 + RateLimiter 有界化 + 全验证阶梯 |
 | **H2.7 / RC7** | **通信语义断点修复：wake / 全局唤醒预算 / 运行期自环** | `0.2.1-rc.7` | 🟨 代码/单测/全门禁/Web 实机完成；Desktop 已装 disabled，待出品人验收 | 468 测试 + wake/账域/replay 不变量 + Web/Desktop 阶梯 |
 | **H2.8 / RC8** | **审查后实证修复：官方路径 wake 闭环 + 限流/容量/身份/留痕** | `0.2.1-rc.8` | 🟨 代码/单测/全门禁/Web 实机完成；Desktop 已装 disabled，待出品人验收 | 480 测试 + 官方两轮票据 + 乱序对拍 + 完整阶梯 |
+| **H2.9 / RC9** | **审查后窄修复：共享准入身份 + 已有边部分更新 + 打包门禁** | `0.2.1-rc.9` | 🟨 代码/单测/全门禁完成；Web/Desktop 阶梯执行中 | 491 测试 + 完整 ContentBlock 身份 + 完整边归约 + Node 24 pack-smoke |
 | **P5** | **旁路探针 MVP**（隔离 / 摘要 / 句柄 / 回注档） | `0.3.0-rc.1`？ | ⬜ 待 H2.6 与版本批准 | AC-1 / AC-2 / AC-3；不另建事务路径 |
 | **H3.1** | **事务/恢复实现与故障注入** | `0.3.x-rc.N` | ⬜ 待 P5 | 崩溃窗口对账 + live/replay 等价 + torn-tail 策略 |
 | **P6** | **探针生命周期**（七状态 / 四级丢弃 / 遮蔽 / 晋升） | `0.3.x-rc.N` | ⬜ 待 H3.1 | AC-4 / AC-5 |
@@ -54,6 +55,10 @@
 rc.7 完成后的常规代码审查发现三类实证问题：官方/裸 `sendMessage` 仍绕过 wake/degrade 的不唤醒语义；rc.6 有界 `RateLimiter` 在乱序时间戳下与旧参考发散；容量、身份与留痕存在局部缺陷。它们都不是新功能，也不属于已登记的 H3.1 恢复实现，因此先以 `0.2.1-rc.8` 做窄修复，再看 P5。
 
 rc.8 **不**提前 Catalog 并发、AgentDirectory、suggest/validate/UI 线性化、测试夹具合并或发布物裁剪；这些仍等待基准、P7/P8 或 P9。也不把“重排成功后写盘失败”“重启票据恢复”包装成本轮已解决：二者继续归 #15/#16。
+
+### 0.3 为什么 rc.8 后先做 rc.9，而不是直接进入 P5
+
+审查确认三条窄修复路线与三条残留登记：① `team_send` 的 pre-admission 与官方/裸 `sendMessage` 的 post-acceptance、pre-model admission 必须按实际投递内容共享 canonical identity（覆盖完整 `ContentBlock[]`，复用既有 dedup 拒绝票据重放，不新增 consumed-ticket Map、不承诺 exactly-once、不改宿主）；② `team_link(open)` 对已有边改为部分更新，未提供的 `rate`/`budget` 等字段保留，只有 close→open 才按新边默认值处理，自动 ack 作为有向边同步绑定字段且 live/replay 共用完整边归约；③ `pack-deps` 的链接源改为 `realpathSync(source)` 并补嵌套 symlink 传递依赖 known-bad 夹具。rc.9 同时删除不可达 `provisionalSelf`，把 restrict+dispose 双失败登记进 H3.1 partial-start/orphan 矩阵，把建议链契约失真登记到 P7；不提前实现 H3.1 恢复，不进入 P5。
 
 ---
 
@@ -187,6 +192,33 @@ P0──P1──P2──P3──P4──[0.1.0 MVP]──[0.2.0 运行时适配]
 
 ---
 
+### H2.9 / RC9 · 审查后窄修复：准入身份、边归约与打包门禁
+
+**目标**：按已裁定路线做 0.2.1-rc.9 窄修复，不夹带 P5/P7/H3.1 功能，不重写 RateLimiter，不修改宿主，不承诺 exactly-once。
+
+**裁定路线**：
+
+- **路线 A（RC9-1）**：`team_send` 保留 pre-admission；官方/裸 `sendMessage` 是 post-acceptance、pre-model admission。两条路径按实际投递内容共享 canonical identity，覆盖完整 `ContentBlock[]`，复用现有 dedup 拒绝票据重放；不新增 consumed-ticket Map，不修改宿主，不承诺 exactly-once。
+- **路线 B（RC9-2）**：`team_link(open)` 对已有边按部分更新：未提供的 `rate`/`budget` 等字段保留；只有 close→open 按新边默认值处理。自动 ack 是有向边，创建/更新时同步绑定字段，不因正向改 notify 静默删除既有反向边；live/replay 必须一致。
+
+**施工 todo**：
+
+| ID | 技术路线 | 验收目标 |
+| --- | --- | --- |
+| **RC9-1** | 先补真实 substrate 前缀下同票据二次 pre-step、不同无文本附件、官方 deferral/FIFO/失败路径红灯；实现共享 canonical admission identity（完整 `ContentBlock[]`；token 仍按原文估算）。 | 第二次 kept=0、deliver/budget 不增加；不同附件均投递；官方 deferral/FIFO/失败路径一致。 |
+| **RC9-2** | 先补 open-existing 配置保留、close→open、request-reply/notify、自动 ack、live/replay 红灯；消除 service/persistence 两份 Edge 字段清单，统一完整边归约。 | limiter 与预算余额不丢；#24/#32 文档同步；自动 ack 有向边同步绑定且不静默删除既有反向边。 |
+| **RC9-3** | 先加嵌套 symlink + 传递依赖 known-bad 红灯夹具，再将 `scripts/pack-deps.mjs` 的链接源改为 `realpathSync(source)`。 | Node 24 pack-smoke 与 `pnpm verify` 全绿，不增加 manifest 依赖。 |
+| **RC9-4** | 删除不可达 `provisionalSelf`；将 `restrict`+`dispose` 双失败写入 H3.1 partial-start/orphan 矩阵；将 `profileTask`/`signals`/`contextWindow`/`effective` 契约失真登记 P7；同步版本、CHANGELOG、双语 README、需求状态与测试基线。 | 无未登记残留；文档不把 ADR 当已实现能力；版本 `0.2.1-rc.9`。 |
+
+**明确不进入 RC9**：RateLimiter 重写、Catalog/AgentDirectory/suggest/UI 线性化、H3.1 崩溃恢复实现、官方任务板迁移、宿主常驻配置反写、以 Proxy 猜宿主内部形状、P5 提前进入。
+
+**验证记录（2026-12-18）**：
+
+- 红灯：RC9-1 5 failed、RC9-2 3 failed、RC9-3 1 failed、RC9-4 provisionalSelf 2 failed；对应测试提交在实现前独立落盘，历史按 test/fix 成对保留。
+- 待执行完整阶梯后在下方回填 `pnpm verify`、tarball、plugin_check、Web 实机与 Desktop disabled 证据。
+
+---
+
 ### P5 · 旁路探针 MVP
 
 **目标**：AC-1（零污染）、AC-2（摘要默认不进上下文）、AC-3（模型可按句柄取回）三条判据可验收。
@@ -269,7 +301,7 @@ P0──P1──P2──P3──P4──[0.1.0 MVP]──[0.2.0 运行时适配]
 
 **目标**：把「说了但没做」的与「做了但没接上」的一批债一次还清（这也是诚实把技术债写进计划的理由）。
 
-**四项并列交付**：
+**五项并列交付**：
 
 | 项 | 内容 | 对应 |
 | --- | --- | --- |
@@ -277,8 +309,9 @@ P0──P1──P2──P3──P4──[0.1.0 MVP]──[0.2.0 运行时适配]
 | ② UI 数据桥 | 宿主侧把 `ConcourseService` 快照登记为会话投影（`ctx.sessionProjections.stateOf(session,'concourse')`），客户端面板改读投影而非空视图 | 已知残留 #3 / `src/client/BRIDGE.md` |
 | ③ 静默判定 | quiescence：连续 K 轮无新增事实 → 冻结信道，后续只入板（纯函数 + 台账） | FR-C8 |
 | ④ 运行期能力 | 飞行中改拓扑（走 P5 确认清单）；`contextMode: fork`（父历史 seed）；`edge.budget` 回填；catalog `tier` 数据源或本地映射表 | 残留 #4 #6 / 需求 §2.2 |
+| ⑤ 建议链契约回填 | `profileTask` 接入生产工具路径；`signals[]` 进入工具输出；host catalog 透传 `contextWindow` 进建议器；派发记录 `effective` 读取宿主真实生效路由而非 spec/inherit 回写 | FR-B2/B3/B7 / 残留 #34（rc.9 仅登记） |
 
-**出口标准**：校准报告能回答「哪些维度的建议总被下调」并给出数字；面板显示的是**运行期真实状态**（不是 props 假数据）；quiescence 有正反例各一组。
+**出口标准**：校准报告能回答「哪些维度的建议总被下调」并给出数字；面板显示的是**运行期真实状态**（不是 props 假数据）；quiescence 有正反例各一组；五项 ⑤ 的四条契约失真均被自动化断言覆盖，不再以 spec 声明冒充宿主事实。
 
 ---
 
@@ -470,6 +503,7 @@ dsh-agent-teams-concourse/
 | `0.2.1-rc.6` | H3.0 协议、不变量测试、RateLimiter 有界化与工程契约收口；最后一轮泛化硬化；施工完成待验收 | 不需要（仅递增 rc） |
 | `0.2.1-rc.7` | wake 投递、全局唤醒预算账域与运行期自环修复；TTL/correlation 登记 H3.1 | 不需要（仅递增 rc） |
 | `0.2.1-rc.8` | 官方路径 wake 闭环、限流乱序、self 容量、缺身份留痕与确定性小修 | 不需要（仅递增 rc） |
+| `0.2.1-rc.9` | 共享准入身份、已有边部分更新与自动 ack、pack-smoke realpath 门禁、文档与残留收口 | 不需要（仅递增 rc） |
 | `0.3.0-rc.1` | P5 探针 MVP | **需要**（动第二位） |
 | `0.3.x-rc.N` | H3.1 事务/恢复实现，随后 P6 修正与遮蔽降级 | 不需要 |
 | `0.4.0-rc.1` | P7 + P8 | **需要** |
@@ -515,12 +549,12 @@ dsh-agent-teams-concourse/
 | 27 | 裸 model 在多个 provider 同 id、spec 省略 provider 时，effort 预检只取目录第一条 | 可能误拒后续 provider 支持组合，或把实际继承路由不支持的组合拖到 start 才失败 | 后续 Catalog 正确性用例：同名多路由且省略 provider 时要求显式 provider，或纳入父有效路由；不与 #20 性能项混修 |
 | 28 | `check-no-assets` 的 emoji 正则只覆盖补充平面，漏掉 ⭐/⌚/❤ 等 BMP 码位 | 当前树未见对应违规，但门禁存在假阴性 | P9/下次触及资产门禁时以 Unicode 语义加 known-bad fixture；不为它单独开硬化轮次 |
 | 29 | 多个 kernel 导出只剩测试自证（`contentDigest` / `completeGraphPairs` / `formatOverviewLine` / normalize wrapper）；`scripts/_mount-concourse.cjs` 是无备份写 profile 的一次性留档 | 维护面与误用风险，当前无运行时故障 | P9 发布物裁剪时决定保留为内部 API 或删除；旧挂载脚本移除前须确认无引用 |
-| 30 | `team_send` 已消费票据在 live 重放时仍可再次进入准入；`substrate` 包装正文与发送侧原始正文使用不同 dedup 身份 | 同一消息可二次 deliver、二次扣预算 | rc.9：按实际投递内容统一 canonical admission identity，并补两次 pre-step 回归 |
-| 31 | 无 text 块的图片/文件消息被 `text ?? ''` 折叠为同一空正文 | 不同附件可被误判 `DUPLICATE` | rc.9 与 #30 同修：身份覆盖完整 `ContentBlock[]` |
+| 30 | `team_send` 已消费票据在 live 重放时仍可再次进入准入；`substrate` 包装正文与发送侧原始正文使用不同 dedup 身份 | 同一消息可二次 deliver、二次扣预算 | ✅ rc.9 已修：两条路径按实际投递内容共享 canonical admission identity（完整 `ContentBlock[]`）；票据重放由现有 dedup 拒绝，未新增 consumed-ticket Map；token 仍按原文估算。不承诺 exactly-once，重启幂等仍归 #16 |
+| 31 | 无 text 块的图片/文件消息被 `text ?? ''` 折叠为同一空正文 | 不同附件可被误判 `DUPLICATE` | ✅ rc.9 已修（与 #30 同修）：身份覆盖完整 `ContentBlock[]`，无文本附件按完整块区分，token 估算仍按文本原文 |
 | 32 | `team_link(open)` 对已有边整条替换，未携带 `rate`/`budget`；request-reply 自动反向边的所有权也未定义 | 重开边会静默解除既有速率与预算约束 | ✅ rc.9 已修：open-existing 按部分更新（未提供字段保留，仅 close→open 用新边默认值）；自动 ack 有向边同步绑定 mode/wake/hopTTL 且保留自身 rate/budget；正向改 notify 不删既有反向边；live/replay 共用 kernel 完整边归约 |
-| 33 | `restrict` 失败后 `dispose` 也失败时，清理异常被吞，Activation 无 handle/`vertex-start` 可对账 | 可能留下未收口、仍存活的孤儿子代理 | H3.1 partial-start/orphan 故障矩阵；不靠静默吞错解决 |
-| 34 | 建议链未接通：`profileTask` 无生产调用、`signals[]` 未进工具输出、`contextWindow` 未被 host catalog 透传；`effective` 只是 spec/inherit 回写 | FR-B2/B3/B7 被过度标为已实现；用户看到的“生效路由”不是宿主事实 | 需求文档 v2.1 已降级；实现归 P7，不在 rc.9 夹带 |
-| 35 | `pack-smoke` 以工作区符号链接作为链接源，Node 24 下无法解析声明包的传递依赖 | `pnpm verify` 在 pack-smoke 处失败，发布门禁不可用 | rc.9：链接 `realpathSync(source)`，并补嵌套符号链接 known-bad 夹具 |
+| 33 | `restrict` 失败后 `dispose` 也失败时，清理异常被吞，Activation 无 handle/`vertex-start` 可对账 | 可能留下未收口、仍存活的孤儿子代理 | 已写入 H3.1 partial-start/orphan 矩阵（D-H3 §4.1/§8/§9）；rc.9 仅登记，不实现、不宣称已解决 |
+| 34 | 建议链未接通：`profileTask` 无生产调用、`signals[]` 未进工具输出、`contextWindow` 未被 host catalog 透传；`effective` 只是 spec/inherit 回写 | FR-B2/B3/B7 被过度标为已实现；用户看到的“生效路由”不是宿主事实 | 需求文档 v2.1 已降级；rc.9 已登记至 P7 ⑤（建议链契约回填），实现归 P7，不在 rc.9 夹带 |
+| 35 | `pack-smoke` 以工作区符号链接作为链接源，Node 24 下无法解析声明包的传递依赖 | `pnpm verify` 在 pack-smoke 处失败，发布门禁不可用 | ✅ rc.9 已修：链接源改为 `realpathSync(source)`，补嵌套符号链接 + 传递依赖 known-bad 夹具；未增加 manifest 依赖 |
 
 ---
 

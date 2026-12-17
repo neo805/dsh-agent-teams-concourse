@@ -2,7 +2,7 @@
 
 English | [中文](README.zh.md)
 
-**Version:** `0.2.1-rc.8` (DSH baseline `0.2.1-rc.2`; official-path wake closure, out-of-order rate-limit fix, capacity/identity/trace determinism; producer acceptance pending) · [Changelog](CHANGELOG.md) · [Requirements](docs/REQUIREMENTS.html) · [Plan](DEVELOPMENT_PLAN.md) · [Collaboration norms](COLLABORATION.md)
+**Version:** `0.2.1-rc.9` (DSH baseline `0.2.1-rc.2`; shared canonical admission identity, partial edge updates with synced ack, Node 24 pack-smoke realpath gate; producer acceptance pending) · [Changelog](CHANGELOG.md) · [Requirements](docs/REQUIREMENTS.html) · [Plan](DEVELOPMENT_PLAN.md) · [Collaboration norms](COLLABORATION.md)
 
 The **organizational layer** for DSH: it turns "who may talk to whom, which model and
 reasoning effort each execution unit gets, and how a product finds its way back to the
@@ -24,8 +24,8 @@ one level deep**. Zero art assets: shape carries the semantics, colour only spee
 |---|---|
 | Topology as data: `team_topology` declares vertices + open edges; tier classification (T0/T1a/T1b/T1.5/T2a); plan-time capacity and budget validation | ✅ |
 | Per-vertex assignment: `provider` / `model` / `reasoningEffort` / `budget` / `toolFilter` / `maxDepth`, fail-loud when out of range | ✅ |
-| Auto-assignment suggestions (heuristic, with `rationale[]` / `signals[]` / `confidence`) | ⚠️ partial: only explicitly profiled tasks; `signals[]` and host context-window data are not yet surfaced through the real tool path |
-| Hard communication constraints: deny-by-default open edge set, `wake` defaults to never, hop TTL, idempotent dedup, rate degradation, per-edge and global budget fuses | ⚠️ partial: the core path works, but live ticket replay and non-text message identity are pending rc.9; hop TTL is not a hard guarantee before H3.1 |
+| Auto-assignment suggestions (heuristic, with `rationale[]` / `signals[]` / `confidence`) | ⚠️ partial: only explicitly profiled tasks; `profileTask` / `signals[]` / host `contextWindow` / real `effective` route feedback tracked as P7 ⑤ |
+| Hard communication constraints: deny-by-default open edge set, `wake` defaults to never, hop TTL, idempotent dedup, rate degradation, per-edge and global budget fuses | ⚠️ partial: live ticket replay and full `ContentBlock[]` identity fixed in rc.9; hop TTL/correlation and restart idempotence remain H3.1 limits |
 | **Model-admission authoritative gate** + real-path matrix (tool / `agent-message` / forged sender; closed-edge messages never enter the model) | ✅ |
 | Single plan-approval gate (`team_plan` submits and does not spawn); zero team-building approvals at runtime | ✅ |
 | JSONL ledger (decisions / comms / budget / echo counts) + replay on restart (seq and runtime edge changes replay; offline targets fail loud) | ✅ |
@@ -63,6 +63,18 @@ checks exclude the self leader; missing senders leave a rejection trace; `create
 leader identity binding are deterministic and free of failed-send side effects. RC8's test
 baseline is **60 files / 480 tests**. Post-requeue write failure remains #15 and restart
 ticket recovery remains #16, so RC8 does not claim exactly-once or full crash recovery.
+`0.2.1-rc.9` is a narrow fix: `team_send` (pre-admission) and official/bare `sendMessage`
+(post-acceptance, pre-model admission) now share a canonical admission identity over the
+actually delivered `ContentBlock[]` (token estimation stays text-based); consumed tickets
+are replayed through the existing dedup gate without a consumed-ticket map.
+`team_link(open)` partially updates existing edges, preserving omitted fields including
+`rate`/`budget` and limiter windows; only close→open uses new-edge defaults; auto-ack is a
+directed edge whose bound fields sync on create/update and changing the forward edge to
+notify does not delete an existing reverse edge; live and replay share one complete edge
+reducer. `pack-deps` links `realpathSync(source)` and a nested-symlink transitive-dependency
+fixture guards it. RC9's test baseline is **60 files / 491 tests**; `pnpm verify` including
+pack-smoke is green on Node 24. H3.1 recovery is still only a written protocol, not an
+implemented promise, and RC9 does not claim exactly-once or complete crash recovery.
 
 ## Requirements
 
@@ -160,17 +172,16 @@ and reconciliation; the benefit is not being held hostage by an experimental sub
 - Tool names sit next to the official `team_task_*` family (no collisions); the boundary is
   stated in every tool description: **concourse owns topology and routing, the official
   layer owns members and tasks**.
-- **Pending correctness fixes for rc.9** (found in the 2026-10-27 review): a consumed
-  `team_send` ticket can be delivered and charged twice on live replay; non-text messages
-  with no text blocks collapse to one dedup identity; re-opening an existing edge drops its
-  `rate`/`budget`. Do not rely on live idempotence or edge configuration preservation until
-  rc.9 lands.
+- Live ticket replay and non-text attachment identity are fixed in rc.9, but restart
+  idempotence, torn-tail recovery and partial-start/orphan reconciliation remain H3.1
+  work (including the `restrict` + `dispose` double-failure window, #33).
 - `effective` in the assignment record is currently the declared spec value or the
   `inherit` marker, **not a route read back from the host**; FR-B2/B3/B7 are therefore
-  partial until P7 wires the profiling/signals/route-feedback chain.
-- **The packaging gate is currently red on Node 24**: `pack-smoke` cannot resolve a nested
-  symlinked dependency until the planned realpath fix; typecheck, lint, boundaries, assets
-  and the 480 tests still pass.
+  partial until P7 ⑤ wires profiling/`signals[]`/`contextWindow`/route feedback.
+- `edge.budget` still has no runtime update knob; rc.9 preserves an existing budget on
+  open-existing, while changing a budget on the same key remains latent debt #24 / T-14.
+- Hops/correlation are caller-reported and not end-to-end bound before H3.1; FR-C2/FR-C7
+  are not hard guarantees yet.
 - Do not run a second team concept alongside `dsh-team-autopilot`: it reads the official
   `ctx.agentTeams` roster, while concourse keeps its own vertex registry; the two team views
   are not interchangeable.

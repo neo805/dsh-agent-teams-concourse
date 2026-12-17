@@ -12,6 +12,33 @@
 - 新增 `research/14-community-team-plugins-survey.md`；`.research/` 本地外部原型树加入忽略清单；调研文档中的第三方个人邮箱隐去。
 - 2026-11-06 创建 Public 仓库 `neo805/dsh-agent-teams-concourse` 并完成 `main` 首推（不打 tag）；补 `CONTRIBUTING.md`，明确不开启 Issues、不接受 Pull Requests。
 
+## [0.2.1-rc.9] — 2026-12-18 · 审查后窄修复：准入身份、边归约与打包门禁
+
+### Added
+
+- 共享 canonical admission identity：`team_send`（pre-admission）与官方/裸 `sendMessage`（post-acceptance、pre-model admission）按实际投递内容共享同一身份，覆盖完整 `ContentBlock[]`（含无文本的图片/文件附件）；token 估算仍按文本原文。已消费票据再次进入 pre-step 时由既有 dedup 拒绝，不新增 consumed-ticket Map。
+- `kernel/topology/edge-update.ts`：运行期开/改边的唯一完整归约与 `Edge` 字段清单，service.link 与 replay 共用；嵌套符号链接 + 传递依赖 known-bad 夹具守护 `pack-deps`。
+
+### Changed
+
+- `team_link(open)` 对已有边按部分更新：未提供的 `mode`/`wake`/`hopTTL` 与既有 `rate`/`budget` 保留，limiter 窗口与预算余额不丢；只有 close→open 才按新边默认值处理。request-reply 自动 ack 是有向边，创建/更新时同步绑定字段；正向改 notify 不再静默删除既有反向边；live 与 replay 一致。
+- `scripts/pack-deps.mjs` 的链接源改为 `realpathSync(source)`，修复 Node 24 下嵌套符号链接导致传递依赖解析失败的问题；未增加 manifest 依赖。
+- 删除不可达 `provisionalSelf` 临时身份分支；审批前领队身份尚未绑定时诚实返回 `IDENTITY_MISMATCH`（`NOT_STARTED` 仅保留给来源已成立但目标句柄缺失的场景）。
+- 测试基线更新为 **60 文件 / 491 测试**；版本统一为 `0.2.1-rc.9`；README 双语、需求状态、开发计划、H3 ADR 与协作规范同步；`profileTask`/`signals`/`contextWindow`/`effective` 契约失真登记 P7 ⑤，`restrict`+`dispose` 双失败写入 H3.1 partial-start/orphan 矩阵。
+
+### Fixed
+
+- 同一已消费 `team_send` 票据在 live pre-step 重放时可再次 deliver 并二次扣预算（#30）。
+- 无 text 块的图片/文件消息被折叠为同一空正文而误判 `DUPLICATE`（#31）。
+- `team_link(open)` 重开已有边时丢失既有 `rate`/`budget` 与限流/预算余额（#32）。
+- Node 24 下 `pack-smoke` 对嵌套符号链接依赖的解析失败（#35）。
+
+### Known limits
+
+- 不宣称 exactly-once 或完整崩溃恢复：重排成功后 commit/写盘失败仍属 #15，重启后票据/幂等窗口仍属 #16，torn-tail 仍属 #19；`restrict` 失败且 `dispose` 也失败的无 handle 孤儿仅登记 H3.1 partial-start/orphan 矩阵（#33），本轮不实现。H3.0 ADR 仍是协议基线，不是已实现能力。
+- `withEdgeBudgets` 同 key 改预算仍保留旧 remaining/fuse（#24 / T-14）；`team_link` 仍无改预算入口。
+- RateLimiter 重写、Catalog/AgentDirectory/suggest/UI 线性化、官方任务板迁移、P5/P7/H3.1 功能均不在本轮。
+
 ## [0.2.1-rc.8] — 2026-10-27 · 审查后实证修复
 
 ### Added

@@ -2,9 +2,9 @@
 
 |  |  |
 | --- | --- |
-| 日期 | 2026-10-27 |
-| 版本 | `0.2.1-rc.8` 协议基线（rc.7 预算账域勘误 + rc.8 官方路径 deferral）；实现目标 `0.3.x-rc.N`（H3.1） |
-| 状态 | H3.0 施工稿 + rc.7 账域勘误 + rc.8 deferral 说明；rc.8 代码/单测/全门禁完成后走 Web/Desktop 验收；H3.1 实现前不得宣称更强保证 |
+| 日期 | 2026-12-18 |
+| 版本 | `0.2.1-rc.9` 协议基线（rc.7 预算账域勘误 + rc.8 官方路径 deferral + rc.9 canonical admission identity 说明）；实现目标 `0.3.x-rc.N`（H3.1） |
+| 状态 | H3.0 施工稿 + rc.7 账域勘误 + rc.8 deferral 说明 + rc.9 准入身份/部分更新边说明；H3.1 恢复实现前不得宣称更强保证，本文不是已实现能力 |
 | 范围 | 单 DSH 进程、插件自建组织层；不跨进程、不跨 DSH 实例 |
 | 依据 | 需求 §4.5 / NFR-4 / FR-C9；`D-0.2.1-rc.3-hardening.md`；第 4–7 期第三方全景审计 |
 
@@ -55,6 +55,8 @@ evaluateInbound（只读预检）
 
 **rc.8 官方路径 deferral**：官方/裸 `subagents.sendMessage` 已先行触发目标驱动器，随后才进入 `agent/pre-step`。对 `plan.verdict === 'degrade'` 或 `deliver && wake === 'never'` 的消息，插件生成 `admissionId`、写 `comm.admit`，把带 `source.concourse` 票据的克隆排入目标 `next-turn`，当前决策排除原文；requeue 成功后才 commit 并登记 admission。requeue 失败写 `comm.delivery-failed`，不 commit、不扣预算、不登记票据。本路径不新增事务协议：requeue 成功后的 commit/写盘失败仍是 #15，重启后 parked 票据仍是 #16，H3.1 前不宣称 exactly-once。
 
+**rc.9 canonical admission identity**：`team_send` 仍是 pre-admission（投递前预检/提交）；官方/裸路径仍是 post-acceptance、pre-model admission。两条路径按**实际投递内容**共享 canonical identity：身份覆盖完整 `ContentBlock[]`（含无文本的图片/文件附件），token 估算仍按文本原文。已消费票据再次进入 pre-step 时不再走特殊分支，由既有 dedup 拒绝（不新增 consumed-ticket Map）；requeue 失败不登记 dedup，可安全重试。这只修 live 幂等与附件身份，不改变 #16 的重启幂等窗口，也不承诺 exactly-once。
+
 ### 3.2 崩溃窗口
 
 | 崩溃点 | 日志可见状态 | 重启后行为 | 用户可见结果 |
@@ -97,6 +99,7 @@ evaluateInbound（只读预检）
 - 先写 `approve-intent`：包含 approvalId、parent session、拓扑指纹、逐顶点启动规格；写失败则零拉起。
 - 每个顶点在宿主返回 activation 后写 `vertex-start`（vertexId、childId、requested/effective）；回执失败即停止继续拉起并进入中断对账。
 - 全部成功写 `approve` 回执并转 `running`；中途失败按现有回滚语义中断已拉起顶点，并写 `rollback` 明细。
+- **partial-start / orphan（rc.9 登记，H3.1 实现）**：顶点已由 `startActivation` 拉起后，若 `toolFilter restrict` 应用于子 Agent 失败并触发 `activation.dispose()`，而 dispose 也失败，则当前清理异常被吞掉、没有 handle/`vertex-start` 可供对账，可能留下仍存活的孤儿子代理。H3.1 的 partial-start/orphan 故障矩阵必须覆盖该双失败并给出可枚举 childId/orphan 对账；不得把静默吞错当作已清理。
 - 重启看到 intent 无 approve/rollback：状态为 `pending-approval` + `approval-interrupted`，列出已拉起 childId；**不自动 adopt，不自动续拉**。
 - 是否 adopt 一个仍存活的 child 必须由显式恢复命令决定；H3.1 没有宿主存活证据时标记 orphan，不重复拉起。
 
@@ -151,7 +154,7 @@ evaluateInbound（只读预检）
 
 ## 8. 与当前已知残留的映射
 
-| # | 当前现象 | H3.1 处置 | rc.7 口径 |
+| # | 当前现象 | H3.1 处置 | rc.7–rc.9 口径 |
 | --- | --- | --- | --- |
 | 14 | approve 中断无法 adopt/对账 | intent + vertex-start + 恢复报告 | 仍不宣称恢复 |
 | 15 | post-delivery 写盘失败分叉 | 票据/回执 + PUBLICATION_UNKNOWN | 仍可能未知，但不伪造成功 |
@@ -161,6 +164,9 @@ evaluateInbound（只读预检）
 | 19 | torn-tail 无隔离 | 尾行隔离、中间坏行 fail-loud | 仍需人工处理 |
 | 21 | 同步写/全量深拷贝/无界窗口 | 批量提交 + 快照；不改变提交顺序 | 仍为当前性能限制 |
 | 26 | hops/correlationId 由调用方自报且不随投递传播 | 票据链字段 + source 携带 + 可信 hop+1 + reply correlation 校验 | H3.1 前不宣称硬 TTL 或完整请求应答绑定 |
+| 30/31 | live 票据重放可二次投递；无文本附件折叠为同一空正文 | 事件持久化票据/回执后由恢复重建 dedup（#16 仍覆盖重启窗口） | ✅ rc.9 已修 live 身份：真实投递的完整 `ContentBlock[]` 共享 canonical identity，票据重放由现有 dedup 拒绝，不新增 consumed-ticket Map |
+| 32 | open-existing 丢 rate/budget；自动反向边所有权未定义 | 无（不属恢复协议；由运行期边归约解决） | ✅ rc.9 已修：open-existing 部分更新保留未提供字段；close→open 才用新边默认值；自动 ack 有向边同步绑定字段且改 notify 不删既有反向边；live/replay 共用完整边归约 |
+| 33 | toolFilter restrict 失败且 activation.dispose 也失败：清理异常被吞，无 handle/`vertex-start` 可对账 | **partial-start/orphan 故障矩阵**：可枚举 orphan childId/对账；禁止静默吞错伪装已清理 | rc.9 仅登记，未实现；不得宣称已解决 |
 
 ## 9. H3.1 验收矩阵
 
@@ -171,7 +177,8 @@ evaluateInbound（只读预检）
 5. torn-tail 只隔离尾部；中间坏行 fail-loud；不静默丢事件。
 6. P5 probe 事件通过同一恢复矩阵；零回注断言不回归。
 7. TTL/correlation 链：同链第 2 跳在 TTL=1 时 HOP_LIMIT；TTL=2 的第 3 跳拒绝；调用方负数/伪造 hop 不得改变可信跳数；错配 reply correlation 拒绝；source 与 replay 保留同一链元数据。
-8. `pnpm verify` 全绿；无 xfail；所有验收有可复核测试与台账证据。
+8. partial-start/orphan：`startActivation` 成功但 toolFilter restrict 失败、且 `activation.dispose()` 也失败的双失败场景进入故障注入矩阵；必须可枚举 orphan childId 并纳入对账（当前只登记，未实现）。
+9. `pnpm verify` 全绿；无 xfail；所有验收有可复核测试与台账证据。
 
 ## 10. rc.3–rc.5 修复复核矩阵
 
