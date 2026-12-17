@@ -182,6 +182,10 @@ and reconciliation; the benefit is not being held hostage by an experimental sub
   open-existing, while changing a budget on the same key remains latent debt #24 / T-14.
 - Hops/correlation are caller-reported and not end-to-end bound before H3.1; FR-C2/FR-C7
   are not hard guarantees yet.
+- The host seam remains pinned to `DSH 0.2.1-rc.2` (T-1): the currently installed DSH
+  `0.2.2-rc.5` flattened `startActivation`'s spec, so `team_assign` fails with a host-seam
+  error there (residue #36). RC9 Web verification ran on an isolated `0.2.1-rc.2` baseline;
+  the host was not modified and 0.2.2 compatibility is not claimed.
 - Do not run a second team concept alongside `dsh-team-autopilot`: it reads the official
   `ctx.agentTeams` roster, while concourse keeps its own vertex registry; the two team views
   are not interchangeable.

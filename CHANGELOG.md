@@ -38,6 +38,7 @@
 - 不宣称 exactly-once 或完整崩溃恢复：重排成功后 commit/写盘失败仍属 #15，重启后票据/幂等窗口仍属 #16，torn-tail 仍属 #19；`restrict` 失败且 `dispose` 也失败的无 handle 孤儿仅登记 H3.1 partial-start/orphan 矩阵（#33），本轮不实现。H3.0 ADR 仍是协议基线，不是已实现能力。
 - `withEdgeBudgets` 同 key 改预算仍保留旧 remaining/fuse（#24 / T-14）；`team_link` 仍无改预算入口。
 - RateLimiter 重写、Catalog/AgentDirectory/suggest/UI 线性化、官方任务板迁移、P5/P7/H3.1 功能均不在本轮。
+- 当前全局 DSH `0.2.2-rc.5` 的 `startActivation` spec 已扁平化，与插件 `engines.dsh: 0.2.1-rc.2` 不兼容；真实 Web `team_assign` 在 0.2.2 上报宿主缝错误。rc.9 未改宿主/未迁移宿主缝，Web 实机在隔离 `0.2.1-rc.2` 基线完成，边界登记为 #36 / T-1（P9），Desktop 保持 `disabled`。
 
 ## [0.2.1-rc.8] — 2026-10-27 · 审查后实证修复
 

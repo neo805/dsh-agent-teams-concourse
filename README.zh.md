@@ -148,6 +148,7 @@ experimental 底座的漂移绑架。
 - `edge.budget` 仍无运行期修改入口：rc.9 的 open-existing 会保留既有预算，同 key 改预算仍是
   潜在债务 #24 / T-14。
 - `hops` / `correlationId` 仍由调用方自报且未端到端绑定；H3.1 前 FR-C2/FR-C7 不构成硬保证。
+- 宿主缝仍精确钉 `DSH 0.2.1-rc.2`（T-1）：当前全局 DSH `0.2.2-rc.5` 已把 `startActivation` 规约扁平化，`team_assign` 在该版本会报宿主缝错误（已登记残留 #36）；rc.9 的 Web 实机在隔离的 `0.2.1-rc.2` 基线完成，未修改宿主、未宣称兼容 0.2.2。
 - 不要与 `dsh-team-autopilot` 同时使用两套团队心智模型：它读官方 `ctx.agentTeams` 名册，
   而 concourse 使用自建顶点注册表，两者状态不可互换。
 

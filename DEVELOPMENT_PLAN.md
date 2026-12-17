@@ -31,7 +31,7 @@
 | **H2.6 / H3.0** | **硬化出口：协议先行 + 不变量测试 + 限流/契约收口** | `0.2.1-rc.6` | 🟨 代码/单测/全门禁/Web 实机完成；Desktop 已装 disabled，待出品人验收 | H3 ADR + 模型/对拍测试 + RateLimiter 有界化 + 全验证阶梯 |
 | **H2.7 / RC7** | **通信语义断点修复：wake / 全局唤醒预算 / 运行期自环** | `0.2.1-rc.7` | 🟨 代码/单测/全门禁/Web 实机完成；Desktop 已装 disabled，待出品人验收 | 468 测试 + wake/账域/replay 不变量 + Web/Desktop 阶梯 |
 | **H2.8 / RC8** | **审查后实证修复：官方路径 wake 闭环 + 限流/容量/身份/留痕** | `0.2.1-rc.8` | 🟨 代码/单测/全门禁/Web 实机完成；Desktop 已装 disabled，待出品人验收 | 480 测试 + 官方两轮票据 + 乱序对拍 + 完整阶梯 |
-| **H2.9 / RC9** | **审查后窄修复：共享准入身份 + 已有边部分更新 + 打包门禁** | `0.2.1-rc.9` | 🟨 代码/单测/全门禁完成；Web/Desktop 阶梯执行中 | 491 测试 + 完整 ContentBlock 身份 + 完整边归约 + Node 24 pack-smoke |
+| **H2.9 / RC9** | **审查后窄修复：共享准入身份 + 已有边部分更新 + 打包门禁** | `0.2.1-rc.9` | 🟨 代码/单测/全门禁与基线 Web 实机完成；Desktop 已装 disabled；DSH 0.2.2 Web 宿主缝边界见验证记录，待出品人验收 | 491 测试 + 完整 ContentBlock 身份 + 完整边归约 + Node 24 pack-smoke |
 | **P5** | **旁路探针 MVP**（隔离 / 摘要 / 句柄 / 回注档） | `0.3.0-rc.1`？ | ⬜ 待 H2.6 与版本批准 | AC-1 / AC-2 / AC-3；不另建事务路径 |
 | **H3.1** | **事务/恢复实现与故障注入** | `0.3.x-rc.N` | ⬜ 待 P5 | 崩溃窗口对账 + live/replay 等价 + torn-tail 策略 |
 | **P6** | **探针生命周期**（七状态 / 四级丢弃 / 遮蔽 / 晋升） | `0.3.x-rc.N` | ⬜ 待 H3.1 | AC-4 / AC-5 |
@@ -214,8 +214,16 @@ P0──P1──P2──P3──P4──[0.1.0 MVP]──[0.2.0 运行时适配]
 
 **验证记录（2026-12-18）**：
 
-- 红灯：RC9-1 5 failed、RC9-2 3 failed、RC9-3 1 failed、RC9-4 provisionalSelf 2 failed；对应测试提交在实现前独立落盘，历史按 test/fix 成对保留。
-- 待执行完整阶梯后在下方回填 `pnpm verify`、tarball、plugin_check、Web 实机与 Desktop disabled 证据。
+- 红灯：RC9-1 5 failed（真实 substrate 票据二次 pre-step、无文本附件、官方 deferral/FIFO/失败）、RC9-2 3 failed（open-existing 保留、自动 ack/notify、limiter/replay）、RC9-3 1 failed（嵌套符号链接 + 传递依赖夹具）、RC9-4 provisionalSelf 2 failed；对应测试提交在实现前独立落盘，历史按 test/fix 成对保留。
+- `pnpm verify`（Node `v24.24.0` / pnpm `11.7.0`）：**60 文件 / 491 测试全绿**；coverage statements/lines `98.28%`、branches `91.01%`、functions `99.12%`；typecheck/lint/boundaries/assets/pack-smoke 通过。
+- 标准 tarball：17 文件，66,167 bytes，SHA-256 `D25BD9B7F7692F3D004133FB6BA62735ECF86E92D8789F6EA4E0D4A925C31908`。
+- `plugin_check`：直接经 `dsh-plugin-check` 工具实现检查 `conc03`（1 安装 / 0 problems / 1 unknown）、`desktop`（23 / 0 / 23）、`web`（21 / 0 / 21）；registry 查询当前全为 unknown（网络/注册表不可用或包未收录），故只能记录“未报打包问题”，不能当作元数据已验证的充分证据。
+- **Web 安装**：使用 scratch profile `conc03`（备份 `package.json.bak-r9-20261218-020238` / `cordis.patch.yml.bak-r9-20261218-020238`），rc.9 安装 17/17 文件 SHA-256 一致；`--dump-config` 退出 0 且 `concourse` 行 `enabled: true`；裸 import 返回 `name=dsh-agent-teams-concourse`、`apply` 为 function、`inject=["subagents","agents","llm","tools"]`。当前用户 `web` profile 的 concourse bundle 在更早的 0.2.2 升级中已被移除，本轮未改动该 profile。
+- **当前全局宿主 DSH 0.2.2-rc.5 的真实红灯**：插件 `engines.dsh` 仍钉 `0.2.1-rc.2`（T-1），安装先被兼容闸门拒绝，仅在 scratch `conc03` 授予 exact-version exemption 后装入；真实 Web 调用 `team_plan` 成功，但 `team_assign` 在宿主 `startActivation` 处报 `APPROVE_FAILED ... Cannot read properties of undefined (reading 'id')`（ledger seq 105–108：approve-intent/vertex-self/rollback/approve-failed）。根因是 DSH 0.2.2 将 `SubagentActivationSpec` 扁平化（顶层 `parent/prompt/agentOptions`），而本轮按裁定不改宿主、不迁移宿主缝；该边界登记为残留 #36 / T-1 P9，不宣称 rc.9 兼容 0.2.2。
+- **基线宿主 DSH 0.2.1-rc.2 Web 实机**（在 `tmp/dsh-0.2.1-rc.2` 隔离安装同版本运行时，未改全局宿主/未加 manifest 依赖；scratch `conc03`）：lead `session-fcbddfcd-ee63-4ccf-b289-c87aaa9a3790` 完成 `team_plan → team_assign → 官方 worker 应答 deferral → team_link(open 部分更新)`；worker child `0dc7eacf-fdea-4a0d-bce6-877d99882d46`，ledger seq 109–118：create/submit/approve、worker→lead 官方消息走单次 deferred admit（seq 115，consumeGlobal=false 消费 21 tokens，seq 116）与 deliver wake=never（seq 117），后续票据在 lead turn 3 被消费；`team_link` open 只把 `{from,to,wake}` 写入 edge-open（seq 118），未丢 mode/hopTTL/rate/budget。另一 lead `session-8a02de9c-7816-4eb1-b7c3-5979839ade59`：worker child `bee76729-0ff9-48c3-8160-275555fd81c2`；`team_link` 部分更新 edge-open seq 136；随后 `team_send` 第一条 deliver（admit/consume/deliver seq 137–139，wake=always、4 tokens），第二条 degrade RATE_LIMIT（seq 140–142），证明确实保留既有 rate 限流窗口与预算配置。
+- **未覆盖边界**：真实宿主中未直接复现 live 同票据二次 pre-step（由真实 substrate 前缀单测覆盖）；未通过真实宿主构造无文本图片/文件附件（由官方路径单测覆盖）；空闲/结束后的 child 仍返回 `TARGET_UNAVAILABLE`（残留 #0），因此未做空闲 child 的 never/on-reply turn 差异实测；`hopTTL`/`notify` 改边、自动 ack 同步绑定由单测与 replay 模型覆盖，未在实机逐项演练。
+- **Desktop**：`desktop` profile 备份 `package.json.bak-r9-20261218-021734` / `cordis.patch.yml.bak-r9-20261218-021734`；因 CLI 报 `profile "desktop" is managed exclusively by the Electron application`，未使用 `dsh plugin`，改为备份后更新依赖路径/锁与 `.modules.yaml`，按 tarball 覆盖 17/17 文件并逐一 SHA-256 一致；`cordis.patch.yml` 保持 `- id: concourse ... disabled: true`；`plugin_check` 23 安装 / 0 problems / 23 unknown；未重启 Desktop、未启用，视觉/功能验收与启用后的宿主兼容风险留给出品人。
+- 未执行：push / tag / 升 `0.3.0-rc.1`。以上结果均为本地证据。
 
 ---
 
@@ -555,6 +563,7 @@ dsh-agent-teams-concourse/
 | 33 | `restrict` 失败后 `dispose` 也失败时，清理异常被吞，Activation 无 handle/`vertex-start` 可对账 | 可能留下未收口、仍存活的孤儿子代理 | 已写入 H3.1 partial-start/orphan 矩阵（D-H3 §4.1/§8/§9）；rc.9 仅登记，不实现、不宣称已解决 |
 | 34 | 建议链未接通：`profileTask` 无生产调用、`signals[]` 未进工具输出、`contextWindow` 未被 host catalog 透传；`effective` 只是 spec/inherit 回写 | FR-B2/B3/B7 被过度标为已实现；用户看到的“生效路由”不是宿主事实 | 需求文档 v2.1 已降级；rc.9 已登记至 P7 ⑤（建议链契约回填），实现归 P7，不在 rc.9 夹带 |
 | 35 | `pack-smoke` 以工作区符号链接作为链接源，Node 24 下无法解析声明包的传递依赖 | `pnpm verify` 在 pack-smoke 处失败，发布门禁不可用 | ✅ rc.9 已修：链接源改为 `realpathSync(source)`，补嵌套符号链接 + 传递依赖 known-bad 夹具；未增加 manifest 依赖 |
+| 36 | 全局 DSH `0.2.2-rc.5` 与插件 `engines.dsh: 0.2.1-rc.2` 宿主缝漂移：`startActivation` 的 `SubagentActivationSpec` 已扁平化（顶层 `parent/prompt/agentOptions`），当前 `substrate` 仍传 `request` 嵌套，真实 Web `team_assign` 报 `Cannot read properties of undefined (reading 'id')` | 在宿主 0.2.2 上 `team_assign` 不可用；仅在 isolated `0.2.1-rc.2` 基线完成 Web 实机 | T-1 / P9 区间化与宿主缝迁移；rc.9 不改宿主、不迁移宿主缝，Desktop 保持 disabled；本轮 Web 实机已在隔离 `0.2.1-rc.2` 基线完成并在报告标注 0.2.2 红灯 |
 
 ---
 
