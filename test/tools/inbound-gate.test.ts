@@ -323,6 +323,38 @@ describe('RC9-1 共享 canonical admission identity', () => {
     expect(service.runtime('demo').admissions.size).toBe(0);
   });
 
+  test('真实 substrate 前缀 + correlationId：同票据二次 pre-step 仍由 dedup 拒绝', async () => {
+    const subagents = new FakeSubagents();
+    const agents = new FakeAgents();
+    agents.agents.set('child-1', new FakeAgent('child-1'));
+    agents.agents.set('child-2', new FakeAgent('child-2'));
+    const substrate = createSubstrate({ subagents, agents });
+    const ledger = new Ledger();
+    const service = new ConcourseService({ substrate, ledger });
+    service.create(SAMPLE_SPEC);
+    service.submit('demo');
+    await service.approve('demo', { id: ROOT_AGENT_ID });
+    const send = createTeamSendTool({ service, ledger });
+    const out = (await send.execute(
+      { id: 'demo', from: 'lead', to: 'a', content: '12345678', correlationId: 'corr-rc9' },
+      fakeExec({ id: ROOT_AGENT_ID }),
+    )) as { outcome?: string };
+    expect(out.outcome).toBe('deliver');
+    const delivered = agents.get('child-1')?.sendCalls[0]?.message as never;
+    expect(service.filterInbound('child-1', [delivered])).toHaveLength(1);
+    const consumesBefore = ledger.query({ kind: 'budget', action: 'consume' }).length;
+    const deliversBefore = ledger.query({ kind: 'comm', action: 'deliver' }).length;
+
+    expect(service.filterInbound('child-1', [delivered])).toEqual([]);
+    expect(ledger.query({ kind: 'budget', action: 'consume' }).length).toBe(consumesBefore);
+    expect(ledger.query({ kind: 'comm', action: 'deliver' }).length).toBe(deliversBefore);
+    expect(ledger.query({ kind: 'comm', action: 'reject' }).at(-1)?.detail).toMatchObject({
+      from: 'lead',
+      to: 'a',
+      reason: 'DUPLICATE',
+    });
+  });
+
   test('不同无 text 附件均投递；同正文不同附件也区分；token 仍按正文估算', async () => {
     const fx = makeFixture();
     await makeRunning(fx);
