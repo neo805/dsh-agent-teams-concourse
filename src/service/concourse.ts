@@ -14,7 +14,7 @@
 import { randomUUID } from 'node:crypto';
 import { ZodError } from 'zod';
 import { type Concourse, type Vertex } from '../kernel/topology/schema.js';
-import { openEdgeUpdate, type EdgePatch } from '../kernel/topology/edges.js';
+import { openEdgeUpdate, type EdgePatch } from '../kernel/topology/edge-update.js';
 import { analyzeConcourse } from '../kernel/topology/analyze.js';
 import { zodErrorSummary, zodErrorToIssues, type SchemaIssue } from '../kernel/topology/issues.js';
 import { estimateConcourseBudget } from '../kernel/budget/tokens.js';

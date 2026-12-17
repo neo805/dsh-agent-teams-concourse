@@ -2,7 +2,7 @@
  * pack 依赖隔离 —— 只把 tarball 声明的 dependencies + peerDependencies 链入临时包，
  * 不暴露工作区 devDependencies/间接依赖，避免打包冒烟掩盖漏声明。
  */
-import { existsSync, mkdirSync, symlinkSync } from 'node:fs';
+import { existsSync, mkdirSync, realpathSync, symlinkSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 /** 声明依赖名（去重、稳定排序）。 */
@@ -27,7 +27,9 @@ export function linkDeclaredDependencies(sourceRoot, destination, pkg) {
     }
     mkdirSync(dirname(target), { recursive: true });
     try {
-      symlinkSync(source, target, 'junction');
+      // 链接源必须解析为真实路径：工作区 node_modules/<name> 常是嵌套符号链接，
+      // 直接把符号链接路径作为链接源会让 Node 24 的传递依赖解析依赖中间链接仍存在。
+      symlinkSync(realpathSync(source), target, 'junction');
     } catch (error) {
       throw new Error(
         `pack-smoke 声明依赖无法链接：${name}（${error instanceof Error ? error.message : String(error)}）`,

@@ -14,7 +14,8 @@ import {
   budgetBookFromConcourse,
   edgeBudgetsOf,
 } from '../kernel/comms/budget.js';
-import { closeEdge, edgePatchFromDetail, openEdgeUpdate } from '../kernel/topology/edges.js';
+import { closeEdge } from '../kernel/topology/edges.js';
+import { edgePatchFromDetail, openEdgeUpdate } from '../kernel/topology/edge-update.js';
 import { parseConcourse, type Concourse } from '../kernel/topology/schema.js';
 import type { VertexHandle } from '../host/contracts.js';
 import type { LedgerEvent } from './ledger.js';
