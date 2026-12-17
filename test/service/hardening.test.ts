@@ -186,7 +186,7 @@ describe('发送与准入的防御分支', () => {
     expect(fx.service.runtime('demo').admissions.size).toBe(0);
   });
 
-  test('RC8-5 审批前发送失败不得把 sender 污染为 rootSessionId', () => {
+  test('RC8-5 审批前发送失败不得把 sender 污染为 rootSessionId', async () => {
     const fx = makeFixture();
     fx.service.create(SAMPLE_SPEC);
     fx.service.submit('demo');
@@ -195,15 +195,24 @@ describe('发送与准入的防御分支', () => {
       { from: 'lead', to: 'a', content: 'not started A' },
       { id: 'agent-a' },
     );
-    expect(first).toMatchObject({ outcome: 'error', code: 'NOT_STARTED' });
+    expect(first).toMatchObject({ outcome: 'error', code: 'IDENTITY_MISMATCH' });
     const second = fx.service.send(
       'demo',
       { from: 'lead', to: 'a', content: 'not started B' },
       { id: 'agent-b' },
     );
-    expect(second).toMatchObject({ outcome: 'error', code: 'NOT_STARTED' });
+    expect(second).toMatchObject({ outcome: 'error', code: 'IDENTITY_MISMATCH' });
     expect(fx.ledger.query({ kind: 'comm', action: 'admit' })).toHaveLength(0);
     expect(fx.ledger.query({ kind: 'comm', action: 'deliver' })).toHaveLength(0);
+
+    // 审批后领队身份只绑定真实 parent；先前失败调用的 sender 仍不得冒充。
+    await fx.service.approve('demo', { id: ROOT_AGENT_ID });
+    const spoofed = fx.service.send(
+      'demo',
+      { from: 'lead', to: 'a', content: 'after approve' },
+      { id: 'agent-a' },
+    );
+    expect(spoofed).toMatchObject({ outcome: 'error', code: 'IDENTITY_MISMATCH' });
   });
 
   test('link 要求 running 且顶点存在；replay 接受非法 edge detail 不崩溃', async () => {

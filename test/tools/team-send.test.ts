@@ -2,6 +2,11 @@
  * test/tools/team-send — 消息发送工具：admitInbound 权威判定在前，仅 deliver/degrade 真实投递。
  */
 import { describe, expect, test } from 'vitest';
+import { ConcourseService } from '../../src/service/concourse.js';
+import { Ledger } from '../../src/service/ledger.js';
+import { parseConcourse } from '../../src/kernel/topology/schema.js';
+import { budgetBookFromConcourse } from '../../src/kernel/comms/budget.js';
+import { StubSubstrate } from '../service/helpers.js';
 import { createTeamSendTool } from '../../src/tools/team-send.js';
 import { ROOT_AGENT_ID, SAMPLE_SPEC, fakeExec, makeFixture, makeRunning } from './helpers.js';
 
@@ -132,7 +137,7 @@ describe('team_send', () => {
     expect(fx.substrate.deliveries[1]?.wakeup).toBe(false);
   });
 
-  test('目标顶点未拉起（pending-approval）：deliver 判定通过但 NOT_STARTED', async () => {
+  test('审批前领队身份尚未绑定：IDENTITY_MISMATCH，不投递', async () => {
     const fx = makeFixture();
     fx.service.create(SAMPLE_SPEC);
     fx.service.submit('demo');
@@ -143,7 +148,34 @@ describe('team_send', () => {
     )) as SendOut;
     expect(out.ok).toBe(false);
     expect(out.outcome).toBe('error');
-    expect(out.code).toBe('NOT_STARTED');
+    expect(out.code).toBe('IDENTITY_MISMATCH');
+  });
+
+  test('running 快照缺目标句柄：来源身份成立但目标未拉起 → NOT_STARTED', async () => {
+    const concourse = parseConcourse(SAMPLE_SPEC);
+    const ledger = new Ledger();
+    const service = new ConcourseService({
+      substrate: new StubSubstrate(),
+      ledger,
+      snapshot: {
+        concourses: [
+          {
+            concourse,
+            status: 'running',
+            createdAt: 1,
+            rootSessionId: ROOT_AGENT_ID,
+            handles: [],
+            budget: budgetBookFromConcourse(concourse),
+          },
+        ],
+      },
+    });
+    const tool = createTeamSendTool({ service, ledger });
+    const out = (await tool.execute(
+      { id: 'demo', from: 'lead', to: 'a', content: 'hi' },
+      fakeExec({ id: ROOT_AGENT_ID }),
+    )) as SendOut;
+    expect(out).toMatchObject({ ok: false, outcome: 'error', code: 'NOT_STARTED' });
   });
 
   test('未知 concourse：NOT_FOUND', async () => {
