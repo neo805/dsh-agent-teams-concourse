@@ -177,7 +177,7 @@ evaluateInbound（只读预检）
 
 | 结构 | 历史修复 | 复核结论 | 后续动作 |
 | --- | --- | --- | --- |
-| `withEdgeBudgets` | rc.3 边键归一；rc.5 只保留在场边 fuse | 同 key 改预算仍保留旧 remaining/fuse，当前 team_link 不可达 | P7 定义重基/重置，T-14 |
+| `withEdgeBudgets` | rc.3 边键归一；rc.5 只保留在场边 fuse | rc.9 open-existing 改为部分更新并保留既有预算/限流余额；同 key 改预算仍会保留旧 remaining/fuse（改预算入口仍不存在） | P7 定义重基/重置，T-14 |
 | `check-boundaries` | rc.3 allowDirs → rc.5 AST | 正向门禁已有 known-bad fixture；未知层/require 覆盖补齐 | 保持 |
 | `pack-contract` | rc.3 实物文件 → rc.5 加入客户端 d.cts | 空 d.cts 仍能通过存在性检查 | P9 消费包 + tsc 语义门禁，T-13 |
 | `dedup` | rc.3 tuple framing → rc.5 去掉 FNV 身份 | 完整 tuple；新增穷举单射测试 | 保持，禁止有损哈希 |

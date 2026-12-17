@@ -13,7 +13,8 @@
  */
 import { randomUUID } from 'node:crypto';
 import { ZodError } from 'zod';
-import { Edge, type Concourse, type Vertex } from '../kernel/topology/schema.js';
+import { type Concourse, type Vertex } from '../kernel/topology/schema.js';
+import { openEdgeUpdate, type EdgePatch } from '../kernel/topology/edges.js';
 import { analyzeConcourse } from '../kernel/topology/analyze.js';
 import { zodErrorSummary, zodErrorToIssues, type SchemaIssue } from '../kernel/topology/issues.js';
 import { estimateConcourseBudget } from '../kernel/budget/tokens.js';
@@ -610,15 +611,16 @@ export class ConcourseService {
     }
     let detail: Record<string, unknown>;
     if (input.action === 'open') {
+      // 部分更新补丁：只记录调用方提供的字段；完整归约与校验统一走 kernel reducer。
+      const patch: EdgePatch = {
+        from: input.from,
+        to: input.to,
+        ...(input.mode !== undefined ? { mode: input.mode } : {}),
+        ...(input.wake !== undefined ? { wake: input.wake } : {}),
+        ...(input.hopTTL !== undefined ? { hopTTL: input.hopTTL } : {}),
+      };
       try {
-        // 与计划期同一条 Edge schema：非法参数在写台账、改拓扑之前 fail-loud。
-        detail = Edge.parse({
-          from: input.from,
-          to: input.to,
-          mode: input.mode ?? 'notify',
-          wake: input.wake ?? 'never',
-          hopTTL: input.hopTTL ?? 2,
-        }) as unknown as Record<string, unknown>;
+        openEdgeUpdate(entry.concourse.edges, patch);
       } catch (err) {
         if (err instanceof ZodError) {
           throw new ConcourseError(
@@ -629,6 +631,7 @@ export class ConcourseService {
         }
         throw err;
       }
+      detail = { ...patch };
     } else {
       detail = { from: input.from, to: input.to };
     }

@@ -14,8 +14,8 @@ import {
   budgetBookFromConcourse,
   edgeBudgetsOf,
 } from '../kernel/comms/budget.js';
-import { closeEdge, openEdge, withReverseAck } from '../kernel/topology/edges.js';
-import { parseConcourse, type Concourse, type Edge } from '../kernel/topology/schema.js';
+import { closeEdge, edgePatchFromDetail, openEdgeUpdate } from '../kernel/topology/edges.js';
+import { parseConcourse, type Concourse } from '../kernel/topology/schema.js';
 import type { VertexHandle } from '../host/contracts.js';
 import type { LedgerEvent } from './ledger.js';
 
@@ -83,19 +83,14 @@ export function applyEdgeLifecycle(
   detail: Readonly<Record<string, unknown>>,
 ): Concourse {
   if (action === 'edge-open') {
-    const from = String(detail['from'] ?? '');
-    const to = String(detail['to'] ?? '');
-    if (from.length === 0 || to.length === 0) return concourse;
-    const edge = {
-      from,
-      to,
-      mode: detail['mode'] === 'request-reply' || detail['mode'] === 'board' ? detail['mode'] : 'notify',
-      wake: detail['wake'] === 'always' || detail['wake'] === 'on-reply' ? detail['wake'] : 'never',
-      hopTTL: typeof detail['hopTTL'] === 'number' ? detail['hopTTL'] : 2,
-    } as Edge;
-    let edges = concourse.edges;
-    for (const item of withReverseAck(edge)) edges = openEdge(edges, item);
-    return { ...concourse, edges };
+    const patch = edgePatchFromDetail(detail);
+    if (patch === undefined) return concourse;
+    try {
+      return { ...concourse, edges: openEdgeUpdate(concourse.edges, patch) };
+    } catch {
+      // 容错口径：损坏的历史 edge-open detail 不拖垮整个回放（新事件在 service 写入前已校验）。
+      return concourse;
+    }
   }
   if (action === 'edge-close') {
     const from = String(detail['from'] ?? '');

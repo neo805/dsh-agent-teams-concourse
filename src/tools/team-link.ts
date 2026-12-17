@@ -12,7 +12,7 @@ import { BOUNDARY_NOTE, type TeamToolsDeps } from './deps.js';
 export function createTeamLinkTool(deps: TeamToolsDeps) {
   return defineTool({
     name: 'team_link',
-    description: `在 running 状态的 concourse 中开/闭一条通信边（立即生效于收件箱准入，台账留痕）。开 request-reply 边自动绑反向应答边（A2）。${BOUNDARY_NOTE}`,
+    description: `在 running 状态的 concourse 中开/闭一条通信边（立即生效于收件箱准入，台账留痕）。对已有边按部分更新：未提供的 mode/wake/hopTTL 与既有 rate/budget 保留；只有 close 后重新 open 才按新边默认值。开 request-reply 边自动绑反向应答边（A2），改 notify 不会删除既有反向边。${BOUNDARY_NOTE}`,
     parameters: {
       id: { type: 'string', required: true, description: 'concourse id' },
       from: { type: 'string', required: true, description: '边起点顶点 id' },
