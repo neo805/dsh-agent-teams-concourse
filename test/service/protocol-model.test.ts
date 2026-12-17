@@ -169,3 +169,220 @@ describe('H3.0 当前协议模型：live 与 replay 等价', () => {
     expect(revived?.budget.isGlobalFused()).toBe(false);
   });
 });
+
+describe('RC9-2 运行期改边完整归约与自动应答', () => {
+  function wired() {
+    const clock = manualClock();
+    const store = createMemoryStore();
+    const ledger = new Ledger({
+      now: clock.now,
+      sink: (event: LedgerEvent) => store.append(event),
+    });
+    const substrate = new StubSubstrate();
+    const service = new ConcourseService({ substrate, ledger, now: clock.now });
+    return { clock, store, ledger, substrate, service };
+  }
+
+  const edgeOf = (service: ConcourseService, from: string, to: string) =>
+    service.get('demo').concourse.edges.find((e) => e.from === from && e.to === to);
+
+  it('open-existing 部分更新保留 rate/budget 与 limiter 窗口，live 与 replay 等价', async () => {
+    const { store, service } = wired();
+    const spec = {
+      ...SAMPLE_SPEC,
+      budget: { tokens: 100_000 },
+      edges: SAMPLE_SPEC.edges.map((edge) =>
+        edge.from === 'lead' && edge.to === 'a'
+          ? {
+              ...edge,
+              rate: { n: 1, perMs: 60_000 },
+              budget: { tokens: 50 },
+            }
+          : edge,
+      ),
+    };
+    service.create(spec);
+    service.submit('demo');
+    await service.approve('demo', { id: ROOT_AGENT_ID });
+
+    const first = service.send(
+      'demo',
+      { from: 'lead', to: 'a', content: '12345678' },
+      { id: ROOT_AGENT_ID },
+    );
+    expect(first.outcome).toBe('deliver');
+    expect(service.runtime('demo').budget.remainingEdge('lead', 'a')).toBe(48);
+
+    // 仅改 wake：未提供的 mode/hopTTL/rate/budget 必须原样保留。
+    service.link('demo', { from: 'lead', to: 'a', action: 'open', wake: 'always' });
+    expect(edgeOf(service, 'lead', 'a')).toMatchObject({
+      from: 'lead',
+      to: 'a',
+      mode: 'request-reply',
+      wake: 'always',
+      hopTTL: 2,
+      rate: { n: 1, perMs: 60_000 },
+      budget: { tokens: 50 },
+    });
+    expect(service.runtime('demo').budget.remainingEdge('lead', 'a')).toBe(48);
+    expect(service.runtime('demo').budget.remainingGlobal()).toBe(99_998);
+    // 旧限流窗口仍有效：窗口内第二条降级（若 limiter 被重建则会是 deliver）。
+    const second = service.send(
+      'demo',
+      { from: 'lead', to: 'a', content: 'abcdefgh' },
+      { id: ROOT_AGENT_ID },
+    );
+    expect(second).toMatchObject({ outcome: 'degrade', reason: 'RATE_LIMIT' });
+    expect(service.runtime('demo').budget.remainingEdge('lead', 'a')).toBe(46);
+    expect(service.runtime('demo').budget.remainingGlobal()).toBe(99_996);
+
+    const revived = replay(store.load()).concourses[0]!;
+    expect(revived.concourse.edges).toEqual(service.get('demo').concourse.edges);
+    expect(revived.budget.remainingEdge('lead', 'a')).toBe(
+      service.runtime('demo').budget.remainingEdge('lead', 'a'),
+    );
+    expect(revived.budget.remainingGlobal()).toBe(
+      service.runtime('demo').budget.remainingGlobal(),
+    );
+    expect(revived.budget.isFusedEdge('lead', 'a')).toBe(false);
+  });
+
+  it('close→open 才按新边默认值处理：不继承旧 rate/budget/模式，清除余额与熔断', async () => {
+    const { store, service } = wired();
+    const spec = {
+      ...SAMPLE_SPEC,
+      budget: { tokens: 100_000 },
+      edges: SAMPLE_SPEC.edges.map((edge) =>
+        edge.from === 'lead' && edge.to === 'a'
+          ? {
+              ...edge,
+              mode: 'request-reply' as const,
+              wake: 'on-reply' as const,
+              rate: { n: 1, perMs: 60_000 },
+              budget: { tokens: 50 },
+            }
+          : edge,
+      ),
+    };
+    service.create(spec);
+    service.submit('demo');
+    await service.approve('demo', { id: ROOT_AGENT_ID });
+    expect(
+      service.send('demo', { from: 'lead', to: 'a', content: '12345678' }, { id: ROOT_AGENT_ID })
+        .outcome,
+    ).toBe('deliver');
+    expect(service.runtime('demo').budget.remainingEdge('lead', 'a')).toBe(48);
+
+    service.link('demo', { from: 'lead', to: 'a', action: 'close' });
+    service.link('demo', { from: 'lead', to: 'a', action: 'open' });
+    expect(edgeOf(service, 'lead', 'a')).toEqual({
+      from: 'lead',
+      to: 'a',
+      mode: 'notify',
+      wake: 'never',
+      hopTTL: 2,
+    });
+    expect(service.runtime('demo').budget.remainingEdge('lead', 'a')).toBeUndefined();
+    expect(service.runtime('demo').rate.has(JSON.stringify(['lead', 'a']))).toBe(false);
+
+    const revived = replay(store.load()).concourses[0]!;
+    expect(revived.concourse.edges).toEqual(service.get('demo').concourse.edges);
+    expect(revived.budget.remainingEdge('lead', 'a')).toBeUndefined();
+  });
+
+  it('request-reply/notify 与自动 ack：有向边同步绑定字段，改 notify 不删除既有反向边，live/replay 一致', async () => {
+    const { store, service } = wired();
+    const forwardConfig = { rate: { n: 2, perMs: 60_000 }, budget: { tokens: 40 } };
+    const reverseConfig = { rate: { n: 5, perMs: 60_000 }, budget: { tokens: 20 } };
+    const spec = {
+      ...SAMPLE_SPEC,
+      budget: { tokens: 100_000 },
+      edges: SAMPLE_SPEC.edges.map((edge) => {
+        if (edge.from === 'lead' && edge.to === 'a') {
+          return { ...edge, mode: 'notify' as const, wake: 'always' as const, ...forwardConfig };
+        }
+        if (edge.from === 'a' && edge.to === 'lead') {
+          return { ...edge, mode: 'notify' as const, wake: 'on-reply' as const, ...reverseConfig };
+        }
+        return edge;
+      }),
+    };
+    service.create(spec);
+    service.submit('demo');
+    await service.approve('demo', { id: ROOT_AGENT_ID });
+    expect(
+      service.send('demo', { from: 'lead', to: 'a', content: '12345678' }, { id: ROOT_AGENT_ID })
+        .outcome,
+    ).toBe('deliver');
+    expect(service.runtime('demo').budget.remainingEdge('lead', 'a')).toBe(38);
+    expect(service.runtime('demo').budget.remainingEdge('a', 'lead')).toBe(20);
+
+    // 正向改为 request-reply：正向保留自身 rate/budget；反向自动 ack 同步绑定字段并保留自身 rate/budget。
+    service.link('demo', {
+      from: 'lead',
+      to: 'a',
+      action: 'open',
+      mode: 'request-reply',
+      wake: 'on-reply',
+      hopTTL: 3,
+    });
+    expect(edgeOf(service, 'lead', 'a')).toMatchObject({
+      mode: 'request-reply',
+      wake: 'on-reply',
+      hopTTL: 3,
+      rate: forwardConfig.rate,
+      budget: forwardConfig.budget,
+    });
+    expect(edgeOf(service, 'a', 'lead')).toMatchObject({
+      mode: 'request-reply',
+      wake: 'never',
+      hopTTL: 3,
+      rate: reverseConfig.rate,
+      budget: reverseConfig.budget,
+    });
+
+    // 只改 hopTTL：正向未提供的 mode/wake 保留；自动 ack 的 hopTTL 同步绑定。
+    service.link('demo', { from: 'lead', to: 'a', action: 'open', hopTTL: 4 });
+    expect(edgeOf(service, 'lead', 'a')).toMatchObject({
+      mode: 'request-reply',
+      wake: 'on-reply',
+      hopTTL: 4,
+      rate: forwardConfig.rate,
+      budget: forwardConfig.budget,
+    });
+    expect(edgeOf(service, 'a', 'lead')).toMatchObject({
+      mode: 'request-reply',
+      wake: 'never',
+      hopTTL: 4,
+      rate: reverseConfig.rate,
+      budget: reverseConfig.budget,
+    });
+
+    // 正向改 notify：不得静默删除既有反向边；反向边与双方预算余额都保留。
+    service.link('demo', { from: 'lead', to: 'a', action: 'open', mode: 'notify' });
+    expect(edgeOf(service, 'lead', 'a')).toMatchObject({
+      mode: 'notify',
+      wake: 'on-reply',
+      hopTTL: 4,
+      rate: forwardConfig.rate,
+      budget: forwardConfig.budget,
+    });
+    expect(edgeOf(service, 'a', 'lead')).toMatchObject({
+      mode: 'request-reply',
+      wake: 'never',
+      hopTTL: 4,
+      rate: reverseConfig.rate,
+      budget: reverseConfig.budget,
+    });
+    expect(service.runtime('demo').budget.remainingEdge('lead', 'a')).toBe(38);
+    expect(service.runtime('demo').budget.remainingEdge('a', 'lead')).toBe(20);
+
+    const revived = replay(store.load()).concourses[0]!;
+    expect(revived.concourse.edges).toEqual(service.get('demo').concourse.edges);
+    expect(revived.budget.remainingEdge('lead', 'a')).toBe(38);
+    expect(revived.budget.remainingEdge('a', 'lead')).toBe(20);
+    expect(revived.budget.remainingGlobal()).toBe(
+      service.runtime('demo').budget.remainingGlobal(),
+    );
+  });
+});

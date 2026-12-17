@@ -38,6 +38,35 @@ describe('team_link', () => {
     expect(fx.ledger.query({ action: 'edge-open' })).toHaveLength(1);
   });
 
+  test('RC9-2 open 已有边按部分更新：未提供的 mode/wake/hopTTL 与 rate/budget 保留', async () => {
+    const fx = makeFixture();
+    const spec = {
+      ...SAMPLE_SPEC,
+      edges: SAMPLE_SPEC.edges.map((e) =>
+        e.from === 'lead' && e.to === 'a'
+          ? { ...e, rate: { n: 1, perMs: 60_000 }, budget: { tokens: 40 } }
+          : e,
+      ),
+    };
+    await makeRunning(fx, spec);
+    const link = createTeamLinkTool(fx.deps);
+    const out = (await link.execute(
+      { id: 'demo', from: 'lead', to: 'a', action: 'open', wake: 'always' },
+      fakeExec(),
+    )) as LinkOut;
+    expect(out.ok).toBe(true);
+    expect(
+      fx.service.get('demo').concourse.edges.find((e) => e.from === 'lead' && e.to === 'a'),
+    ).toMatchObject({
+      mode: 'request-reply',
+      wake: 'always',
+      hopTTL: 2,
+      rate: { n: 1, perMs: 60_000 },
+      budget: { tokens: 40 },
+    });
+    expect(fx.service.runtime('demo').budget.remainingEdge('lead', 'a')).toBe(40);
+  });
+
   test('改任意边不清空未变边的 rate 窗口', async () => {
     const fx = makeFixture();
     const spec = {
