@@ -24,7 +24,7 @@
 - `team_link(open)` 对已有边按部分更新：未提供的 `mode`/`wake`/`hopTTL` 与既有 `rate`/`budget` 保留，limiter 窗口与预算余额不丢；只有 close→open 才按新边默认值处理。request-reply 自动 ack 是有向边，创建/更新时同步绑定字段；正向改 notify 不再静默删除既有反向边；live 与 replay 一致。
 - `scripts/pack-deps.mjs` 的链接源改为 `realpathSync(source)`，修复 Node 24 下嵌套符号链接导致传递依赖解析失败的问题；未增加 manifest 依赖。
 - 删除不可达 `provisionalSelf` 临时身份分支；审批前领队身份尚未绑定时诚实返回 `IDENTITY_MISMATCH`（`NOT_STARTED` 仅保留给来源已成立但目标句柄缺失的场景）。
-- 测试基线更新为 **60 文件 / 491 测试**；版本统一为 `0.2.1-rc.9`；README 双语、需求状态、开发计划、H3 ADR 与协作规范同步；`profileTask`/`signals`/`contextWindow`/`effective` 契约失真登记 P7 ⑤，`restrict`+`dispose` 双失败写入 H3.1 partial-start/orphan 矩阵。
+- 测试基线更新为 **60 文件 / 492 测试**；版本统一为 `0.2.1-rc.9`；README 双语、需求状态、开发计划、H3 ADR 与协作规范同步；`profileTask`/`signals`/`contextWindow`/`effective` 契约失真登记 P7 ⑤，`restrict`+`dispose` 双失败写入 H3.1 partial-start/orphan 矩阵。
 
 ### Fixed
 

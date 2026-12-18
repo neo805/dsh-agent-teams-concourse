@@ -215,7 +215,7 @@ P0──P1──P2──P3──P4──[0.1.0 MVP]──[0.2.0 运行时适配]
 **验证记录（2026-12-18）**：
 
 - 红灯：RC9-1 5 failed（真实 substrate 票据二次 pre-step、无文本附件、官方 deferral/FIFO/失败）、RC9-2 3 failed（open-existing 保留、自动 ack/notify、limiter/replay）、RC9-3 1 failed（嵌套符号链接 + 传递依赖夹具）、RC9-4 provisionalSelf 2 failed、验收阻断回归 1 failed（`correlationId` 使同票据二次 pre-step 未命中既有 dedup：kept=1、deliver/budget 递增）；对应测试提交在实现前独立落盘，历史按 test/fix 成对保留。
-- `pnpm verify`（Node `v24.24.0` / pnpm `11.7.0`）：**60 文件 / 492 测试全绿**；coverage statements/lines `98.29%`、branches `91.06%`、functions `99.12%`；typecheck/lint/boundaries/assets/pack-smoke 通过。
+- `pnpm verify`（Node `v24.24.0` / pnpm `11.7.0`）：**60 文件 / 492 测试全绿**；coverage statements/lines `98.29%`、branches `91.07%`、functions `99.12%`；typecheck/lint/boundaries/assets/pack-smoke 通过。
 - 标准 tarball：17 文件，66,377 bytes，SHA-256 `A03E22B751C32D15D6D2AF0380B6852714BEDEE7A5F5229CA64D31A1C115D622`。
 - 验收阻断修复：`team_send` 将 `correlationId` 随 `source.concourse` 票据写入实际投递消息，pre-step 从同一 source 恢复后重建相同 dedup 身份；不新增 consumed-ticket Map，不改宿主；真实 substrate 前缀回归由 `1 failed` 转为全绿，最终 tarball 已同步到 `conc03`/`desktop`（均 17/17 文件 SHA-256 一致）。
 - `plugin_check`：直接经 `dsh-plugin-check` 工具实现检查 `conc03`（1 安装 / 0 problems / 1 unknown）、`desktop`（23 / 0 / 23）、`web`（21 / 0 / 21）；registry 查询当前全为 unknown（网络/注册表不可用或包未收录），故只能记录“未报打包问题”，不能当作元数据已验证的充分证据。
